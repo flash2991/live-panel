@@ -4,11 +4,11 @@
 :root{color-scheme:light dark;--bg:#fff;--fg:#191919;--mut:#666;--line:#e7e7e7;--base:#c2c2c2;--focus:#257de0;--in:#008a17;--out:#ee7fac;--inv:#f2a600;--etf:#257de0;--cry:#f47230;--cash:#00b894}
 @media(prefers-color-scheme:dark){:root{--bg:#191919;--fg:#efefef;--mut:#9c9c9c;--line:#303030;--base:#474747;--focus:#338ced;--in:#0aac23;--out:#e24d8b;--inv:#d28e05;--etf:#338ced;--cry:#e76624;--cash:#00a888}}
 *{box-sizing:border-box}[hidden]{display:none!important}
-body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
 h2{font-size:16px;margin:0}.sub{color:var(--mut);font-size:13px;margin:2px 0 12px}
-section{margin-top:28px}#spend[hidden]+#wealth section:first-child{margin-top:0}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:16px}
+#page{position:absolute;top:0;left:0;width:100%;padding:12px 16px;transform-origin:0 0}#spend>*+*,#wealth{margin-top:20px}#spend[hidden]+#wealth{margin-top:0}#spend:has(details[open]) .two{display:none}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:16px}
 .l{color:var(--mut);font-size:13px}.v{font-size:24px;font-weight:600;white-space:nowrap}
-.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0 40px}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:20px 40px}
 .key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mut);margin-bottom:8px}.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
 .btns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}button{font:inherit;font-size:13px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 12px;min-height:32px;cursor:pointer}button[aria-pressed=true]{border-color:var(--fg);font-weight:600}
 button:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
@@ -16,10 +16,11 @@ button:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outlin
 #cr button{display:flex;gap:8px;width:100%;border-color:transparent;text-align:left;font-size:14px}#cr button span:first-child{flex:1}#cr button span{font-variant-numeric:tabular-nums;white-space:nowrap}#cr button[aria-pressed=true]{border-color:var(--fg)}#cr small{color:var(--mut);font-size:12px}
 .split{display:flex;gap:2px;height:28px;margin-bottom:12px}.split i{border-radius:4px;min-width:3px}
 .t{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}th,td{padding:6px 8px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}th{color:var(--mut);font-weight:400;font-size:13px;border-top:0}th:first-child,td:first-child{text-align:left;padding-left:0}tr.sum td{font-weight:600}
-summary{cursor:pointer;color:var(--mut);font-size:14px}.foot{color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:10px;margin-top:24px}
-.chart svg{display:block;width:100%;height:230px;overflow:visible}.chart text{fill:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}.chart .end{fill:var(--fg)}
+summary{cursor:pointer;color:var(--mut);font-size:14px}.foot{color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:8px;margin-top:14px}
+.chart svg{display:block;width:100%;height:var(--h,230px);overflow:visible}.chart text{fill:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}.chart .end{fill:var(--fg)}
 #tip{white-space:pre;position:fixed;pointer-events:none;background:var(--fg);color:var(--bg);font-size:13px;padding:5px 9px;border-radius:6px;z-index:2}
 </style></head><body>
+<div id="page">
 <div id="app" hidden>
 <div id="spend">
 <div class="tiles" id="tiles"></div>
@@ -29,12 +30,13 @@ summary{cursor:pointer;color:var(--mut);font-size:14px}.foot{color:var(--mut);fo
 </div>
 <section><details><summary>All spending numbers in a table</summary><div class="t"><table id="at"></table></div></details></section>
 </div>
-<div id="wealth">
+<div id="wealth"><div class="two">
 <section><h2>Your savings and investments</h2><p class="sub" id="is"></p><div class="btns" id="ib"></div><div class="chart" id="ic"></div></section>
 <section><h2>Where your money is now</h2><p class="sub" id="ws">Getting live prices…</p><div class="split" id="wb"></div><div class="t"><table><tbody id="wt"></tbody></table></div></section>
-</div>
+</div></div>
 </div>
 <div class="foot" id="s">This page shows an infographic only when the amounts are in its link.</div>
+</div>
 <div id="tip" hidden></div>
 <script>
 // This file holds no amounts. They come from the part of the link after "#",
@@ -97,7 +99,7 @@ var DAY=864e5,T0=D?Date.parse(D.t0+'T00:00:00Z'):0;
 function when(n,y){return new Date(T0+n*DAY).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:y?'numeric':undefined,timeZone:'UTC'})}
 function lines(box,rows,ls,names,vals){
   var has=function(l){return rows.filter(function(r){return r[l.i]!=null})};
-  var w=box.clientWidth||500,H=230,L=48,R=12,B=24,Tp=vals?28:14,x0=rows[0][0],x1=rows[rows.length-1][0],v=[].concat.apply(names?[0]:[],ls.map(function(l){return has(l).map(function(r){return r[l.i]})}));
+  var w=box.clientWidth||500,H=CH,L=48,R=12,B=24,Tp=vals?28:14,x0=rows[0][0],x1=rows[rows.length-1][0],v=[].concat.apply(names?[0]:[],ls.map(function(l){return has(l).map(function(r){return r[l.i]})}));
   if(names){L=60;R=24}
   var lo=Math.min.apply(null,v),hi=Math.max.apply(null,v),raw=(hi-lo||hi||1)/4,p=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,2.5,5,10].filter(function(s){return s*p>=raw})[0]*p;
   lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;if(hi===lo)hi=lo+st;
@@ -111,7 +113,7 @@ function lines(box,rows,ls,names,vals){
   box.innerHTML='<svg role="img" aria-label="'+esc(ls.map(function(l){return l.name+': from '+e0(has(l)[0][l.i])+' to '+e0(has(l).pop()[l.i])}).join('. '))+'">'+s+'<line class="cur" y1="'+Tp+'" y2="'+(H-B)+'" stroke="var(--base)" visibility="hidden"/></svg>';
   var cur=box.querySelector('.cur');
   box.onpointermove=function(e){
-    var px=e.clientX-box.getBoundingClientRect().left,b=rows.reduce(function(a,r){return Math.abs(X(r[0])-px)<Math.abs(X(a[0])-px)?r:a});
+    var px=(e.clientX-box.getBoundingClientRect().left)/K,b=rows.reduce(function(a,r){return Math.abs(X(r[0])-px)<Math.abs(X(a[0])-px)?r:a});
     cur.setAttribute('x1',X(b[0]));cur.setAttribute('x2',X(b[0]));cur.setAttribute('visibility','visible');
     box.setAttribute('data-tip',(names?names[b[0]]:when(b[0],1))+ls.filter(function(l){return b[l.i]!=null}).map(function(l){return '\n'+l.name+': '+e0(b[l.i])}).join(''));
   };
@@ -133,7 +135,19 @@ function invest(){
   var ls=view?[LN[view-1]]:LN;lines($('ic'),r.filter(function(x){return ls.some(function(l){return x[l.i]!=null})}),ls);
 }
 $('ib').onclick=function(e){var b=e.target.closest('[data-i]');if(!b)return;view=+b.getAttribute('data-i');invest();$('ib').children[view].focus()};
-addEventListener('resize',function(){if(!D)return;if(ONLY!==2){months();cats()}if(ONLY!==1)invest()});
+// Fit everything in the box, whatever its size: first shorter charts, then smaller text (never below half size)
+var CH=230,K=1,FW=0;
+function draw(){if(ONLY!==2){months();cats()}if(ONLY!==1)invest()}
+function fit(){
+  if(!D||!innerWidth||!innerHeight)return;
+  var p=$('page'),k=1,h,ok=function(x){p.style.setProperty('--h',x+'px');return p.offsetHeight*k<=innerHeight};
+  for(;;k=Math.round((k-.02)*100)/100){p.style.width=innerWidth/k+'px';if(ok(130)||k<=.5)break}
+  for(h=320;h>130&&!ok(h);)h-=10;
+  ok(h);p.style.transform=k<1?'scale('+k+')':'';
+  document.documentElement.style.overflow=p.offsetHeight*k<=innerHeight+1?'hidden':'auto';
+  if(h!==CH||k!==K||innerWidth!==FW){CH=h;K=k;FW=innerWidth;draw()}
+}
+addEventListener('resize',fit);document.querySelector('details').addEventListener('toggle',function(){fit();draw()});
 // Live part
 function js(u,o){return fetch(u,o||{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()})}
 // Buys added in the live panel in this same browser
@@ -163,7 +177,7 @@ function wealth(){
     $('ws').textContent='Total '+e0(sum)+'. '+pct(cash,sum)+' of it is cash.';
     $('wb').innerHTML=all.map(function(a){return '<i style="flex:'+(a[2]/sum)+' 1 0;background:var('+a[1]+')" data-tip="'+a[0]+': '+e2(a[2])+'"></i>'}).join('');
     $('wt').innerHTML=all.map(function(a){return '<tr><td><span class="dot" style="background:var('+a[1]+')"></span>'+a[0]+'</td><td>'+e2(a[2])+'</td><td>'+pct(a[2],sum)+'</td></tr>'}).join('')+'<tr class="sum"><td>Total</td><td>'+e2(sum)+'</td><td></td></tr>';
-  }).catch(function(){if(!last)$('ws').textContent='Live prices did not answer. Trying again…'}).then(foot);
+  }).catch(function(){if(!last)$('ws').textContent='Live prices did not answer. Trying again…'}).then(foot).then(fit);
 }
 function foot(){if(ONLY===1){$('s').textContent='From bank statements up to '+D.asof+', not live.';return}$('s').textContent=(ONLY?'Savings and cash':'Income, spending and cash')+': from bank statements up to '+D.asof+', not live. ETF and crypto: '+(last?Date.now()-last>120000?'prices are old, reconnecting…':'live prices, updated '+new Date(last).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+'.':'waiting for live prices.')}
 document.addEventListener('pointermove',function(e){
@@ -172,6 +186,6 @@ document.addEventListener('pointermove',function(e){
 });
 document.addEventListener('pointerleave',function(){$('tip').hidden=true});
 addEventListener('hashchange',function(){location.reload()});
-if(D){$('app').hidden=false;$('spend').hidden=ONLY===2;$('wealth').hidden=ONLY===1;if(ONLY!==2){tiles();months();cats();table()}foot();if(ONLY!==1){invest();wealth();setInterval(wealth,30000)}}
+if(D){$('app').hidden=false;$('spend').hidden=ONLY===2;$('wealth').hidden=ONLY===1;if(ONLY!==2){tiles();months();cats();table()}foot();if(ONLY!==1){invest();wealth();setInterval(wealth,30000)}fit()}
 else if(location.hash.length>1)$('s').textContent='The amounts in this link could not be read. Check that the whole link was copied.';
 </script></body></html>
