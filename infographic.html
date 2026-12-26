@@ -6,7 +6,7 @@
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
 h2{font-size:16px;margin:0}.sub{color:var(--mut);font-size:13px;margin:2px 0 12px}
-#page{position:absolute;top:0;left:0;width:100%;padding:12px 16px;transform-origin:0 0}#spend>*+*,#wealth{margin-top:20px}#spend[hidden]+#wealth{margin-top:0}#spend:has(details[open]) .two{display:none}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:16px}
+#page{position:absolute;top:0;left:0;width:100%;padding:12px 16px;transform-origin:0 0}#spend>*+*,#wealth{margin-top:20px}#spend[hidden]+#wealth{margin-top:0}#spend:has(details[open]) .two,#spend:has(details[open]) #under,#under:empty{display:none}.flat #cb{margin-top:0}.flat #cr button{min-height:27px;padding:2px 10px}.flat>*+*{margin-top:12px!important}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:16px}
 .l{color:var(--mut);font-size:13px}.v{font-size:24px;font-weight:600;white-space:nowrap}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,400px),1fr));gap:20px 40px}
 .key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mut);margin-bottom:8px}.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
@@ -28,6 +28,7 @@ summary{cursor:pointer;color:var(--mut);font-size:14px}.foot{color:var(--mut);fo
 <section><h2>Month by month</h2><p class="sub" id="ms"></p><div class="key" id="mk"></div><div class="chart" id="mc"></div></section>
 <section><h2>Where you spent</h2><p class="sub" id="cs"></p><div class="chart" id="cl"></div><div class="btns" id="cb"></div><div id="cr"></div></section>
 </div>
+<div id="under"></div>
 <section><details><summary>All spending numbers in a table</summary><div class="t"><table id="at"></table></div></details></section>
 </div>
 <div id="wealth"><div class="two">
@@ -135,13 +136,15 @@ function invest(){
   var ls=view?[LN[view-1]]:LN;lines($('ic'),r.filter(function(x){return ls.some(function(l){return x[l.i]!=null})}),ls);
 }
 $('ib').onclick=function(e){var b=e.target.closest('[data-i]');if(!b)return;view=+b.getAttribute('data-i');invest();$('ib').children[view].focus()};
-// Fit everything in the box, whatever its size: first shorter charts, then smaller text (never below half size)
+// Fit everything in the box, whatever its size: first shorter charts, then smaller text (never below 46%)
 var CH=230,K=1,FW=0;
 function draw(){if(ONLY!==2){months();cats()}if(ONLY!==1)invest()}
+// flat: the category list goes under both charts, over the full width (only when the box is small)
+function flat(on){if((($('cr').parentNode===$('under')))===on)return;var to=on?$('under'):$('cl').parentNode;to.appendChild($('cb'));to.appendChild($('cr'));$('spend').className=on?'flat':''}
 function fit(){
   if(!D||!innerWidth||!innerHeight)return;
   var p=$('page'),k=1,h,ok=function(x){p.style.setProperty('--h',x+'px');return p.offsetHeight*k<=innerHeight};
-  for(;;k=Math.round((k-.02)*100)/100){p.style.width=innerWidth/k+'px';if(ok(130)||k<=.5)break}
+  for(;;k=Math.round((k-.02)*100)/100){p.style.width=innerWidth/k+'px';flat(false);if(ok(130))break;if(k<.85&&ONLY!==2){flat(true);if(ok(130))break}if(k<=.46)break}
   for(h=320;h>130&&!ok(h);)h-=10;
   ok(h);p.style.transform=k<1?'scale('+k+')':'';
   document.documentElement.style.overflow=p.offsetHeight*k<=innerHeight+1?'hidden':'auto';
