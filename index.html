@@ -43,7 +43,7 @@ label{display:block;color:var(--mut);font-size:13px}label input,label select{dis
 <div id="bw" hidden><h2>Buys you added</h2>
 <div class="t"><table><thead><tr><th>Coin</th><th>Day</th><th>Quantity</th><th>Buy price</th><th>Total paid</th><th></th></tr></thead><tbody id="bl"></tbody></table></div></div>
 <h2>Real money</h2>
-<div class="t"><table><thead><tr><th></th><th>Put in</th><th>Taken out</th><th>Still in</th><th>Worth now</th><th>Profit / loss</th><th>%</th></tr></thead><tbody id="r"></tbody></table></div>
+<div class="t"><table><thead><tr><th></th><th>Still in</th><th>Worth now</th><th>Profit / loss</th><th>%</th><th>Put in</th><th>Taken out</th></tr></thead><tbody id="r"></tbody></table></div>
 </div>
 <div id="s">This page shows a portfolio only when the amounts are in its link.</div>
 <script>
@@ -97,7 +97,7 @@ var sg=function(n){return(n>=0?'+':'')+f(n)},pc=function(n){return(n>=0?'+':'')+
 var gl=function(g,base){return '<td class="'+cl(g)+'">'+sg(g)+'</td><td class="'+cl(g)+'">'+(base>0?pc(g/base*100):'–')+'</td>'};
 var W='<td>…</td>';
 var one=function(g,base){return '<td class="'+cl(g)+'">'+sg(g)+(base>0?' ('+pc(g/base*100)+')':'')+'</td>'};
-function real(name,put,out,now){var n=put-out;return '<tr><td>'+name+'</td><td>'+f(put)+'</td><td>'+f(out)+'</td><td>'+f(n)+'</td>'+(now===null?W+W+W:'<td>'+f(now)+'</td>'+gl(now-n,n))+'</tr>'}
+function real(name,put,out,now){var n=put-out;return '<tr><td>'+name+'</td><td>'+f(n)+'</td>'+(now===null?W+W+W:'<td>'+f(now)+'</td>'+gl(now-n,n))+'<td>'+f(put)+'</td><td>'+f(out)+'</td></tr>'}
 function draw(){
   var ok=eur>0,okE=true,sum=D.small,ev=0,h='';
   M.etf.forEach(function(r){var p=E[r.k];if(!p)okE=false;else ev+=p*r.n;
