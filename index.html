@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Live portfolio panel</title>
+<style>
+:root{color-scheme:light dark;--fg:#37352f;--mut:#787774;--line:#e9e9e7;--bg:#fff;--up:#2b7a4b;--down:#c4392f}
+@media(prefers-color-scheme:dark){:root{--fg:#e6e6e5;--mut:#9b9b9b;--line:#373737;--bg:#191919;--up:#5bbf85;--down:#f0776c}}
+*{box-sizing:border-box}body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px 24px;margin-bottom:20px}
+.l{color:var(--mut);font-size:13px}.v{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.up{color:var(--up)}.down{color:var(--down)}h2{font-size:15px;margin:20px 0 4px}
+.t{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+th,td{padding:7px 10px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}
+th{color:var(--mut);font-size:13px;font-weight:400;border-top:0}th:first-child,td:first-child{text-align:left;padding-left:0}td:first-child{font-weight:600}th:last-child,td:last-child{padding-right:0}
+.n{color:var(--mut)}#s{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);color:var(--mut);font-size:13px}
+</style></head><body>
+<div id="app" hidden>
+<div class="g">
+<div><div class="l">Investments, worth now</div><div class="v" id="w">…</div></div>
+<div><div class="l">Own money still in</div><div class="v" id="i">…</div></div>
+<div><div class="l">Real profit / loss</div><div class="v" id="g">…</div></div>
+<div><div class="l">Real profit / loss %</div><div class="v" id="c">…</div></div>
+</div>
+<h2>Real money</h2>
+<div class="t"><table><thead><tr><th></th><th>Put in</th><th>Taken out</th><th>Still in</th><th>Worth now</th><th>Profit / loss</th><th>%</th></tr></thead><tbody id="r"></tbody></table></div>
+<h2>Each investment, compared with its price when bought</h2>
+<div class="t"><table><thead><tr><th></th><th>Amount</th><th>Price now</th><th>Worth now</th><th>Gain / loss</th><th>%</th></tr></thead><tbody id="b"></tbody></table></div>
+</div>
+<div id="s">This page shows a portfolio only when the amounts are in its link.</div>
+<script>
+// This file holds no amounts. They come from the part of the link after "#",
+// which browsers do not send to the web host.
+// Format: #base64url(JSON) {h:[[coin,amount,cost $]],small:$,etf:[symbol,shares,cost EUR],in:EUR,out:EUR}
+var D=null,$=function(x){return document.getElementById(x)};
+function load(){
+  try{
+    var d=JSON.parse(atob(location.hash.slice(1).replace(/-/g,'+').replace(/_/g,'/')));
+    var num=function(x){if(typeof x!=='number'||!isFinite(x)||x<0)throw 0;return x};
+    d.h.forEach(function(r){if(!/^[A-Z0-9]{1,12}$/.test(r[0]))throw 0;num(r[1]);num(r[2])});
+    if(!d.h.length||!/^[A-Z0-9]+:[A-Z0-9.]+$/.test(d.etf[0]))throw 0;
+    [d.etf[1],d.etf[2],d.small,d.in,d.out].forEach(num);
+    return d;
+  }catch(e){return null}
+}
+var P={},T={},eur=0,eurT=0,etf=0,etfT=0;
+var f=function(n,c){return n.toLocaleString('en-US',{style:'currency',currency:c||'EUR',maximumFractionDigits:n>0&&n<10&&c?4:2})};
+var sg=function(n){return(n>=0?'+':'')+f(n)},pc=function(n){return(n>=0?'+':'')+n.toFixed(1)+'%'},cl=function(n){return n>=0?'up':'down'};
+var gl=function(g,base){return '<td class="'+cl(g)+'">'+sg(g)+'</td><td class="'+cl(g)+'">'+(base>0?pc(g/base*100):'–')+'</td>'};
+var W='<td>…</td>';
+function real(name,put,out,now){var n=put-out;return '<tr><td>'+name+'</td><td>'+f(put)+'</td><td>'+f(out)+'</td><td>'+f(n)+'</td>'+(now===null?W+W+W:'<td>'+f(now)+'</td>'+gl(now-n,n))+'</tr>'}
+function draw(){
+  var ok=eur>0,sum=D.small,h='',n=D.etf[1],cost=D.etf[2],ev=etf?etf*n:null;
+  h+='<tr><td>ETF</td><td>'+n.toFixed(4)+'</td><td>'+(etf?'€'+etf.toFixed(3):'…')+'</td>'+(ev===null?W+W+W:'<td>'+f(ev)+'</td>'+gl(ev-cost,cost))+'</tr>';
+  D.h.forEach(function(r){var p=P[r[0]];if(!p)ok=false;else sum+=p*r[1];
+    h+='<tr><td>'+r[0]+'</td><td>'+r[1].toLocaleString('en-US',{maximumFractionDigits:6})+'</td><td>'+(p?f(p,'USD'):'…')+'</td>'+(p&&eur?'<td>'+f(p*r[1]/eur)+'</td>'+gl((p*r[1]-r[2])/eur,r[2]/eur):W+W+W)+'</tr>'});
+  if(D.small)h+='<tr><td>Small coins</td><td class="n">–</td><td class="n">not live</td><td>'+(eur?f(D.small/eur):'…')+'</td><td class="n">–</td><td class="n">–</td></tr>';
+  $('b').innerHTML=h;
+  var cv=ok?sum/eur:null,all=cv!==null&&ev!==null?cv+ev:null,net=D.in-D.out+cost;
+  $('r').innerHTML=real('Crypto',D.in,D.out,cv)+real('ETF',cost,0,ev)+real('Total',D.in+cost,D.out,all);
+  $('i').textContent=f(net);
+  if(all!==null){var g=all-net;$('w').textContent=f(all);$('g').textContent=sg(g);$('g').className='v '+cl(g);$('c').textContent=net>0?pc(g/net*100):'–';$('c').className='v '+cl(g)}
+}
+function js(u,o){return fetch(u,o||{cache:'no-store'}).then(function(x){return x.json()})}
+function set(c,p){if(p>0){P[c]=p;T[c]=Date.now()}}
+function poll(){
+  Promise.all(D.h.map(function(r){return js('https://api.exchange.coinbase.com/products/'+r[0]+'-USD/ticker').then(function(d){set(r[0],+d.price)}).catch(function(){})})).then(function(){
+    if(D.h.every(function(r){return Date.now()-(T[r[0]]||0)<20000}))return;
+    return js('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"type":"allMids"}'}).then(function(d){D.h.forEach(function(r){if(Date.now()-(T[r[0]]||0)>=20000)set(r[0],+d[r[0]])})}).catch(function(){});
+  }).then(draw);
+}
+function slow(){
+  js('https://api.coinbase.com/v2/exchange-rates?currency=EUR').then(function(d){var x=+d.data.rates.USD;if(x>0){eur=x;eurT=Date.now();draw()}}).catch(function(){});
+  js('https://scanner.tradingview.com/symbol?symbol='+D.etf[0]+'&fields=close,currency').then(function(d){var x=d.currency==='EUR'?+d.close:0;if(x>0){etf=x;etfT=Date.now();draw()}}).catch(function(){});
+}
+function status(){
+  var o=D.h.reduce(function(m,r){return Math.min(m,T[r[0]]||0)},Infinity),a=Math.round((Date.now()-o)/1000),m=[];
+  m.push(!o?'Waiting for crypto prices. If this stays, the panel cannot reach the internet.':a>60?'Some crypto prices are '+a+' s old, reconnecting…':'Crypto live, updated '+a+' s ago');
+  m.push(!etfT?'waiting for ETF price':Date.now()-etfT>120000?'ETF price is old, reconnecting…':'ETF price can be delayed, and moves only when the exchange is open');
+  if(eur)m.push('€1 = $'+eur.toFixed(4)+(Date.now()-eurT>300000?' (old)':''));
+  $('s').textContent=m.join(' · ');
+}
+addEventListener('hashchange',function(){location.reload()});
+D=load();
+if(D){$('app').hidden=false;draw();poll();slow();setInterval(poll,6000);setInterval(slow,30000);setInterval(status,1000)}
+else if(location.hash.length>1)$('s').textContent='The amounts in this link could not be read. Check that the whole link was copied.';
+</script></body></html>
