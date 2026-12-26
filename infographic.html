@@ -6,7 +6,7 @@
 *{box-sizing:border-box}[hidden]{display:none!important}
 body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
 h2{font-size:16px;margin:0}.sub{color:var(--mut);font-size:13px;margin:2px 0 12px}
-section{margin-top:28px}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:16px}
+section{margin-top:28px}#spend[hidden]+#wealth section:first-child{margin-top:0}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:16px}
 .l{color:var(--mut);font-size:13px}.v{font-size:24px;font-weight:600;white-space:nowrap}
 .two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0 40px}
 .key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mut);margin-bottom:8px}.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
@@ -21,14 +21,18 @@ summary{cursor:pointer;color:var(--mut);font-size:14px}.foot{color:var(--mut);fo
 #tip{white-space:pre;position:fixed;pointer-events:none;background:var(--fg);color:var(--bg);font-size:13px;padding:5px 9px;border-radius:6px;z-index:2}
 </style></head><body>
 <div id="app" hidden>
+<div id="spend">
 <div class="tiles" id="tiles"></div>
 <div class="two">
 <section><h2>Month by month</h2><p class="sub" id="ms"></p><div class="key" id="mk"></div><div class="chart" id="mc"></div></section>
 <section><h2>Where you spent</h2><p class="sub" id="cs"></p><div class="chart" id="cl"></div><div class="btns" id="cb"></div><div id="cr"></div></section>
 </div>
+<section><details><summary>All spending numbers in a table</summary><div class="t"><table id="at"></table></div></details></section>
+</div>
+<div id="wealth">
 <section><h2>Your savings and investments</h2><p class="sub" id="is"></p><div class="btns" id="ib"></div><div class="chart" id="ic"></div></section>
 <section><h2>Where your money is now</h2><p class="sub" id="ws">Getting live prices…</p><div class="split" id="wb"></div><div class="t"><table><tbody id="wt"></tbody></table></div></section>
-<section><details><summary>All spending numbers in a table</summary><div class="t"><table id="at"></table></div></details></section>
+</div>
 </div>
 <div class="foot" id="s">This page shows an infographic only when the amounts are in its link.</div>
 <div id="tip" hidden></div>
@@ -56,7 +60,8 @@ function load(){
     return d;
   }catch(e){return null}
 }
-var D=load();
+// Link with ?spending or ?investments shows only that part
+var D=load(),ONLY=/spending/.test(location.search)?1:/investments/.test(location.search)?2:0;
 function tiles(){
   var i=add(D.m.map(function(r){return r[1]})),o=add(D.m.map(function(r){return r[2]})),v=add(D.m.map(function(r){return r[3]})),k=i-o-v;
   $('tiles').innerHTML=[['Income',i,''],['Spent',o,pct(o,i)+' of income'],['Invested',v,pct(v,i)+' of income'],['Kept',k,pct(k,i)+' of income']].map(function(t){
@@ -128,7 +133,7 @@ function invest(){
   var ls=view?[LN[view-1]]:LN;lines($('ic'),r.filter(function(x){return ls.some(function(l){return x[l.i]!=null})}),ls);
 }
 $('ib').onclick=function(e){var b=e.target.closest('[data-i]');if(!b)return;view=+b.getAttribute('data-i');invest();$('ib').children[view].focus()};
-addEventListener('resize',function(){if(D){months();cats();invest()}});
+addEventListener('resize',function(){if(!D)return;if(ONLY!==2){months();cats()}if(ONLY!==1)invest()});
 // Live part
 function js(u,o){return fetch(u,o||{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()})}
 // Buys added in the live panel in this same browser
@@ -160,13 +165,13 @@ function wealth(){
     $('wt').innerHTML=all.map(function(a){return '<tr><td><span class="dot" style="background:var('+a[1]+')"></span>'+a[0]+'</td><td>'+e2(a[2])+'</td><td>'+pct(a[2],sum)+'</td></tr>'}).join('')+'<tr class="sum"><td>Total</td><td>'+e2(sum)+'</td><td></td></tr>';
   }).catch(function(){if(!last)$('ws').textContent='Live prices did not answer. Trying again…'}).then(foot);
 }
-function foot(){$('s').textContent='Income, spending and cash: from bank statements up to '+D.asof+', not live. ETF and crypto: '+(last?Date.now()-last>120000?'prices are old, reconnecting…':'live prices, updated '+new Date(last).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+'.':'waiting for live prices.')}
+function foot(){if(ONLY===1){$('s').textContent='From bank statements up to '+D.asof+', not live.';return}$('s').textContent=(ONLY?'Savings and cash':'Income, spending and cash')+': from bank statements up to '+D.asof+', not live. ETF and crypto: '+(last?Date.now()-last>120000?'prices are old, reconnecting…':'live prices, updated '+new Date(last).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+'.':'waiting for live prices.')}
 document.addEventListener('pointermove',function(e){
   var t=e.target.closest&&e.target.closest('[data-tip]'),p=$('tip');p.hidden=!t;if(!t)return;
   p.textContent=t.getAttribute('data-tip');p.style.left=Math.max(4,Math.min(e.clientX+12,innerWidth-p.offsetWidth-8))+'px';p.style.top=Math.max(4,e.clientY-34)+'px';
 });
 document.addEventListener('pointerleave',function(){$('tip').hidden=true});
 addEventListener('hashchange',function(){location.reload()});
-if(D){$('app').hidden=false;tiles();months();cats();invest();table();foot();wealth();setInterval(wealth,30000)}
+if(D){$('app').hidden=false;$('spend').hidden=ONLY===2;$('wealth').hidden=ONLY===1;if(ONLY!==2){tiles();months();cats();table()}foot();if(ONLY!==1){invest();wealth();setInterval(wealth,30000)}}
 else if(location.hash.length>1)$('s').textContent='The amounts in this link could not be read. Check that the whole link was copied.';
 </script></body></html>
