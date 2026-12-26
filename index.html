@@ -1,16 +1,23 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Live portfolio panel</title>
 <style>
-:root{color-scheme:light dark;--fg:#37352f;--mut:#787774;--line:#e9e9e7;--bg:#fff;--up:#2b7a4b;--down:#c4392f}
+:root{color-scheme:light dark;--fg:#37352f;--mut:#787774;--line:#e9e9e7;--bg:#fff;--up:#2b7a4b;--down:#c4392f;--btn:#2383e2}
 @media(prefers-color-scheme:dark){:root{--fg:#e6e6e5;--mut:#9b9b9b;--line:#373737;--bg:#191919;--up:#5bbf85;--down:#f0776c}}
-*{box-sizing:border-box}body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
-.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px 24px;margin-bottom:20px}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+.g{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:16px 24px;margin-bottom:16px}
 .l{color:var(--mut);font-size:13px}.v{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
 .up{color:var(--up)}.down{color:var(--down)}h2{font-size:15px;margin:20px 0 4px}
 .t{overflow-x:auto}table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
 th,td{padding:7px 10px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}
 th{color:var(--mut);font-size:13px;font-weight:400;border-top:0}th:first-child,td:first-child{text-align:left;padding-left:0}td:first-child{font-weight:600}th:last-child,td:last-child{padding-right:0}
 .n{color:var(--mut)}#s{margin-top:12px;padding-top:10px;border-top:1px solid var(--line);color:var(--mut);font-size:13px}
+button,input,select,textarea{font:inherit;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:7px 10px;min-height:38px}
+button{cursor:pointer}button.p{background:var(--btn);border-color:var(--btn);color:#fff}button.x{padding:2px 8px;min-height:28px;font-size:13px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--btn);outline-offset:1px}
+form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:end;border:1px solid var(--line);border-radius:8px;padding:14px;margin:0 0 16px}
+label{display:block;color:var(--mut);font-size:13px}label input,label select{display:block;width:100%;margin-top:4px;color:var(--fg);font-size:15px}
+.w{grid-column:1/-1;margin:0;font-size:14px}.r{display:flex;flex-wrap:wrap;gap:8px}
+#sync{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:0 0 16px;font-size:14px}#sync p{margin:0 0 8px}textarea{width:100%;font-size:12px;margin-top:8px}
 </style></head><body>
 <div id="app" hidden>
 <div class="g">
@@ -19,51 +26,107 @@ th{color:var(--mut);font-size:13px;font-weight:400;border-top:0}th:first-child,t
 <div><div class="l">Real profit / loss</div><div class="v" id="g">…</div></div>
 <div><div class="l">Real profit / loss %</div><div class="v" id="c">…</div></div>
 </div>
+<div style="margin-bottom:12px"><button id="open" type="button" class="p">+ Add a buy</button></div>
+<form id="form" hidden novalidate>
+<label>Coin or ETF<input id="fc" list="coins" autocomplete="off" placeholder="BTC, or a new coin"></label>
+<label>Day<input id="fd" type="date"></label>
+<label>Quantity<input id="fq" inputmode="decimal" autocomplete="off" placeholder="0.01"></label>
+<label>Buy price for 1<input id="fp" inputmode="decimal" autocomplete="off" placeholder="49000"></label>
+<label>Price is in<select id="fu"><option value="USD">$ dollars</option><option value="EUR">€ euros</option></select></label>
+<p class="w" id="fm" aria-live="polite"></p>
+<div class="w r"><button id="fs" type="submit" class="p">Save buy</button><button id="fx" type="button">Cancel</button></div>
+<datalist id="coins"></datalist>
+</form>
+<div id="sync" hidden><p id="sm"></p><button id="cp" type="button">Copy new link</button><textarea id="lk" rows="3" readonly hidden aria-label="New link"></textarea></div>
 <div class="t"><table><thead><tr><th></th><th>Price now</th><th>Quantity</th><th>Value now</th><th>Gain / loss</th></tr></thead><tbody id="b"></tbody></table></div>
+<div id="bw" hidden><h2>Buys you added</h2>
+<div class="t"><table><thead><tr><th>Coin</th><th>Day</th><th>Quantity</th><th>Buy price</th><th>Total paid</th><th></th></tr></thead><tbody id="bl"></tbody></table></div></div>
 <h2>Real money</h2>
 <div class="t"><table><thead><tr><th></th><th>Put in</th><th>Taken out</th><th>Still in</th><th>Worth now</th><th>Profit / loss</th><th>%</th></tr></thead><tbody id="r"></tbody></table></div>
 </div>
 <div id="s">This page shows a portfolio only when the amounts are in its link.</div>
 <script>
 // This file holds no amounts. They come from the part of the link after "#",
-// which browsers do not send to the web host.
-// Format: #base64url(JSON) {h:[[coin,amount,cost $]],small:$,etf:[symbol,shares,cost EUR],in:EUR,out:EUR}
-var D=null,$=function(x){return document.getElementById(x)};
+// which browsers do not send to the web host, and from buys saved in this browser.
+// Link: #base64url(JSON) {h:[[coin,amount,cost $]],small:$,etf:[symbol,shares,cost EUR],in:EUR,out:EUR,b:[buy]}
+// Buy: [id, coin or "ETF", "YYYY-MM-DD", quantity, price for 1, "USD"|"EUR", dollars for 1 euro that day]
+var D=null,L={add:[],del:[]},M=null,$=function(x){return document.getElementById(x)};
+var COIN=/^[A-Z0-9]{1,12}$/;
+function num(x){if(typeof x!=='number'||!isFinite(x)||x<0)throw 0;return x}
+function goodBuy(b){try{return Array.isArray(b)&&/^[a-z0-9]{1,20}$/.test(b[0])&&COIN.test(b[1])&&/^\d{4}-\d\d-\d\d$/.test(b[2])&&num(b[3])>0&&num(b[4])>=0&&(b[5]==='USD'||b[5]==='EUR')&&num(b[6])>0}catch(e){return false}}
 function load(){
   try{
     var d=JSON.parse(atob(location.hash.slice(1).replace(/-/g,'+').replace(/_/g,'/')));
-    var num=function(x){if(typeof x!=='number'||!isFinite(x)||x<0)throw 0;return x};
-    d.h.forEach(function(r){if(!/^[A-Z0-9]{1,12}$/.test(r[0]))throw 0;num(r[1]);num(r[2])});
+    d.h.forEach(function(r){if(!COIN.test(r[0]))throw 0;num(r[1]);num(r[2])});
     if(!d.h.length||!/^[A-Z0-9]+:[A-Z0-9.]+$/.test(d.etf[0]))throw 0;
     [d.etf[1],d.etf[2],d.small,d.in,d.out].forEach(num);
+    d.b=d.b||[];if(!d.b.every(goodBuy))throw 0;
     return d;
   }catch(e){return null}
 }
+function loadLocal(){try{var x=JSON.parse(localStorage.getItem('panel-buys')||'{}');L={add:(x.add||[]).filter(goodBuy),del:(x.del||[]).filter(function(i){return typeof i==='string'})}}catch(e){}}
+function saveLocal(){try{localStorage.setItem('panel-buys',JSON.stringify(L));return true}catch(e){return false}}
+function buys(){
+  var seen={};return D.b.concat(L.add).filter(function(b){if(seen[b[0]]||L.del.indexOf(b[0])>=0)return false;seen[b[0]]=1;return true})
+    .sort(function(a,b){return a[2]<b[2]?1:a[2]>b[2]?-1:0});
+}
+function usdCost(b){return b[3]*b[4]*(b[5]==='EUR'?b[6]:1)}
+function eurCost(b){return b[3]*b[4]/(b[5]==='USD'?b[6]:1)}
+function model(){
+  var m={h:D.h.map(function(r){return r.slice()}),n:D.etf[1],cost:D.etf[2],inn:D.in};
+  buys().forEach(function(b){
+    if(b[1]==='ETF'){m.n+=b[3];m.cost+=eurCost(b);return}
+    var r=m.h.filter(function(r){return r[0]===b[1]})[0];if(!r){r=[b[1],0,0];m.h.push(r)}
+    r[1]+=b[3];r[2]+=usdCost(b);m.inn+=eurCost(b);
+  });
+  M=m;
+}
 var P={},T={},eur=0,eurT=0,etf=0,etfT=0;
 var f=function(n,c){return n.toLocaleString('en-US',{style:'currency',currency:c||'EUR',maximumFractionDigits:n>0&&n<10&&c?4:2})};
+var q=function(n){return n.toLocaleString('en-US',{maximumFractionDigits:8})};
 var sg=function(n){return(n>=0?'+':'')+f(n)},pc=function(n){return(n>=0?'+':'')+n.toFixed(1)+'%'},cl=function(n){return n>=0?'up':'down'};
 var gl=function(g,base){return '<td class="'+cl(g)+'">'+sg(g)+'</td><td class="'+cl(g)+'">'+(base>0?pc(g/base*100):'–')+'</td>'};
 var W='<td>…</td>';
 var one=function(g,base){return '<td class="'+cl(g)+'">'+sg(g)+(base>0?' ('+pc(g/base*100)+')':'')+'</td>'};
 function real(name,put,out,now){var n=put-out;return '<tr><td>'+name+'</td><td>'+f(put)+'</td><td>'+f(out)+'</td><td>'+f(n)+'</td>'+(now===null?W+W+W:'<td>'+f(now)+'</td>'+gl(now-n,n))+'</tr>'}
 function draw(){
-  var ok=eur>0,sum=D.small,h='',n=D.etf[1],cost=D.etf[2],ev=etf?etf*n:null;
-  h+='<tr><td>ETF</td><td>'+(etf?'€'+etf.toFixed(3):'…')+'</td><td>'+n.toFixed(4)+'</td>'+(ev===null?W+W:'<td>'+f(ev)+'</td>'+one(ev-cost,cost))+'</tr>';
-  D.h.forEach(function(r){var p=P[r[0]];if(!p)ok=false;else sum+=p*r[1];
+  var ok=eur>0,sum=D.small,h='',ev=etf?etf*M.n:null;
+  h+='<tr><td>ETF</td><td>'+(etf?'€'+etf.toFixed(3):'…')+'</td><td>'+M.n.toFixed(4)+'</td>'+(ev===null?W+W:'<td>'+f(ev)+'</td>'+one(ev-M.cost,M.cost))+'</tr>';
+  M.h.forEach(function(r){var p=P[r[0]];if(!p)ok=false;else sum+=p*r[1];
     h+='<tr><td>'+r[0]+'</td><td>'+(p?f(p,'USD'):'…')+'</td><td>'+r[1].toLocaleString('en-US',{maximumFractionDigits:6})+'</td>'+(p&&eur?'<td>'+f(p*r[1]/eur)+'</td>'+one((p*r[1]-r[2])/eur,r[2]/eur):W+W)+'</tr>'});
   if(D.small)h+='<tr><td>Small coins</td><td class="n">not live</td><td class="n">–</td><td>'+(eur?f(D.small/eur):'…')+'</td><td class="n">–</td></tr>';
   $('b').innerHTML=h;
-  var cv=ok?sum/eur:null,all=cv!==null&&ev!==null?cv+ev:null,net=D.in-D.out+cost;
-  $('r').innerHTML=real('Crypto',D.in,D.out,cv)+real('ETF',cost,0,ev)+real('Total',D.in+cost,D.out,all);
+  var cv=ok?sum/eur:null,all=cv!==null&&ev!==null?cv+ev:null,net=M.inn-D.out+M.cost;
+  $('r').innerHTML=real('Crypto',M.inn,D.out,cv)+real('ETF',M.cost,0,ev)+real('Total',M.inn+M.cost,D.out,all);
   $('i').textContent=f(net);
-  if(all!==null){var g=all-net;$('w').textContent=f(all);$('g').textContent=sg(g);$('g').className='v '+cl(g);$('c').textContent=net>0?pc(g/net*100):'–';$('c').className='v '+cl(g)}
+  var g=all===null?0:all-net;
+  $('w').textContent=all===null?'…':f(all);$('g').textContent=all===null?'…':sg(g);$('c').textContent=all===null?'…':net>0?pc(g/net*100):'–';
+  $('g').className=$('c').className=all===null?'v':'v '+cl(g);
 }
-function js(u,o){return fetch(u,o||{cache:'no-store'}).then(function(x){return x.json()})}
+// Parts that hold buttons are drawn only when the buys change, not on every price.
+function newLink(){
+  var d={h:D.h,small:D.small,etf:D.etf,in:D.in,out:D.out,b:buys()};
+  return location.origin+location.pathname+'?v='+Date.now().toString(36)+'#'+btoa(JSON.stringify(d)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function changed(){
+  model();
+  var b=buys(),ids=D.b.map(function(x){return x[0]});
+  $('bw').hidden=!b.length;
+  $('bl').innerHTML=b.map(function(x){return '<tr><td>'+x[1]+'</td><td>'+x[2]+'</td><td>'+q(x[3])+'</td><td>'+f(x[4],x[5])+'</td><td>'+f(x[3]*x[4],x[5])+'</td><td><button type="button" class="x" data-id="'+x[0]+'" aria-label="Remove '+x[1]+' buy of '+x[2]+'">Remove</button></td></tr>'}).join('');
+  var diff=b.filter(function(x){return ids.indexOf(x[0])<0}).length+ids.filter(function(i){return L.del.indexOf(i)>=0}).length;
+  $('sync').hidden=!diff;$('lk').hidden=true;$('cp').textContent='Copy new link';
+  $('sm').textContent=diff+(diff===1?' change is':' changes are')+' saved only in this app on this device. To keep '+(diff===1?'it':'them')+' safe and see '+(diff===1?'it':'them')+' everywhere, copy the new link and use it for this panel in Notion. The link contains your amounts: keep it private.';
+  $('coins').innerHTML=['ETF'].concat(M.h.map(function(r){return r[0]})).map(function(c){return '<option value="'+c+'">'}).join('');
+  draw();
+}
+function js(u,o){return fetch(u,o||{cache:'no-store'}).then(function(x){if(!x.ok)throw 0;return x.json()})}
 function set(c,p){if(p>0){P[c]=p;T[c]=Date.now()}}
+function cb(c){return js('https://api.exchange.coinbase.com/products/'+c+'-USD/ticker').then(function(d){return +d.price})}
+function hl(){return js('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"type":"allMids"}'})}
 function poll(){
-  Promise.all(D.h.map(function(r){return js('https://api.exchange.coinbase.com/products/'+r[0]+'-USD/ticker').then(function(d){set(r[0],+d.price)}).catch(function(){})})).then(function(){
-    if(D.h.every(function(r){return Date.now()-(T[r[0]]||0)<20000}))return;
-    return js('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"type":"allMids"}'}).then(function(d){D.h.forEach(function(r){if(Date.now()-(T[r[0]]||0)>=20000)set(r[0],+d[r[0]])})}).catch(function(){});
+  Promise.all(M.h.map(function(r){return cb(r[0]).then(function(p){set(r[0],p)}).catch(function(){})})).then(function(){
+    if(M.h.every(function(r){return Date.now()-(T[r[0]]||0)<20000}))return;
+    return hl().then(function(d){M.h.forEach(function(r){if(Date.now()-(T[r[0]]||0)>=20000)set(r[0],+d[r[0]])})}).catch(function(){});
   }).then(draw);
 }
 function slow(){
@@ -71,14 +134,67 @@ function slow(){
   js('https://scanner.tradingview.com/symbol?symbol='+D.etf[0]+'&fields=close,currency').then(function(d){var x=d.currency==='EUR'?+d.close:0;if(x>0){etf=x;etfT=Date.now();draw()}}).catch(function(){});
 }
 function status(){
-  var o=D.h.reduce(function(m,r){return Math.min(m,T[r[0]]||0)},Infinity),a=Math.round((Date.now()-o)/1000),m=[];
+  var o=M.h.reduce(function(m,r){return Math.min(m,T[r[0]]||0)},Infinity),a=Math.round((Date.now()-o)/1000),m=[];
   m.push(!o?'Waiting for crypto prices. If this stays, the panel cannot reach the internet.':a>60?'Some crypto prices are '+a+' s old, reconnecting…':'Crypto live, updated '+a+' s ago');
   m.push(!etfT?'waiting for ETF price':Date.now()-etfT>120000?'ETF price is old, reconnecting…':'ETF price can be delayed, and moves only when the exchange is open');
   if(eur)m.push('€1 = $'+eur.toFixed(4)+(Date.now()-eurT>300000?' (old)':''));
   $('s').textContent=m.join(' · ');
 }
+// Form
+function today(){var d=new Date();return d.getFullYear()+'-'+('0'+(d.getMonth()+1)).slice(-2)+'-'+('0'+d.getDate()).slice(-2)}
+// "0,5" and "0.5" are both half. With both signs, the last one is the decimal sign.
+function dec(s){s=s.replace(/[\s$€]/g,'');var c=s.lastIndexOf(','),p=s.lastIndexOf('.');
+  if(c>=0&&p>=0)s=c>p?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');else s=s.replace(',','.');
+  return /^\d*\.?\d+$|^\d+\.$/.test(s)?+s:NaN}
+function msg(t,bad){$('fm').textContent=t;$('fm').className='w'+(bad?' down':'')}
+function coin(){return $('fc').value.trim().toUpperCase()}
+function preview(){
+  if(coin()==='ETF')$('fu').value='EUR';$('fu').disabled=coin()==='ETF';
+  var a=dec($('fq').value),b=dec($('fp').value);
+  msg(a>0&&b>=0?q(a)+' × '+f(b,$('fu').value)+' = '+f(a*b,$('fu').value)+' in total. Check that this is what you paid.':'');
+}
+function show(on){$('form').hidden=!on;$('open').hidden=on;if(on){$('fd').max=today();if(!$('fd').value)$('fd').value=today();preview();$('fc').focus()}else{$('fc').value=$('fq').value=$('fp').value='';$('fu').disabled=false;msg('')}}
+function hasPrice(c){
+  if(c==='ETF'||P[c])return Promise.resolve(true);
+  return cb(c).catch(function(){return 0}).then(function(p){if(p>0){set(c,p);return true}
+    return hl().then(function(d){if(+d[c]>0){set(c,+d[c]);return true}return false})});
+}
+function rateOn(day){return js('https://api.frankfurter.dev/v1/'+day+'?base=EUR&symbols=USD').then(function(d){var x=+d.rates.USD;if(!(x>0))throw 0;return x})}
+function submit(e){
+  e.preventDefault();
+  var c=coin(),d=$('fd').value,a=dec($('fq').value),b=dec($('fp').value),u=c==='ETF'?'EUR':$('fu').value;
+  if(!COIN.test(c))return msg('Write the short name of the coin, for example BTC, or ETF.',1);
+  if(!/^\d{4}-\d\d-\d\d$/.test(d)||d>today()||d<'2009-01-03')return msg('Choose the day you bought it. It cannot be in the future.',1);
+  if(!(a>0))return msg('Write the quantity you bought, for example 0.01.',1);
+  if(!(b>=0))return msg('Write the price you paid for 1, for example 49000.',1);
+  $('fs').disabled=true;msg('Checking the price of '+c+'…');
+  Promise.all([hasPrice(c).catch(function(){return null}),rateOn(d).catch(function(){return 0})]).then(function(r){
+    if(r[0]===null)return msg('Could not check the price right now. Try again in a moment.',1);
+    if(!r[0])return msg('No live price found for '+c+', so it was not added. Check the short name.',1);
+    if(!r[1])return msg('Could not get the euro rate for that day. Try again in a moment.',1);
+    L.add.push([Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36),c,d,a,b,u,r[1]]);
+    if(!saveLocal())alertSave();
+    show(false);changed();poll();
+  }).then(function(){$('fs').disabled=false});
+}
+function alertSave(){setTimeout(function(){$('sm').textContent='This app does not allow saving here. Copy the new link now, or this buy is lost when you close the page.'},0)}
+$('open').onclick=function(){show(true)};$('fx').onclick=function(){show(false)};$('form').onsubmit=submit;
+['fc','fq','fp','fu'].forEach(function(x){$(x).oninput=preview});
+$('bl').onclick=function(e){
+  var i=e.target.getAttribute('data-id');if(!i)return;
+  if(e.target.textContent==='Remove'){e.target.textContent='Sure?';setTimeout(function(){e.target.textContent='Remove'},4000);return}
+  L.add=L.add.filter(function(b){return b[0]!==i});
+  if(D.b.some(function(b){return b[0]===i}))L.del.push(i);
+  saveLocal();changed();
+};
+$('cp').onclick=function(){
+  var t=$('lk');t.value=newLink();t.hidden=false;t.focus();t.select();
+  var done=function(ok){$('cp').textContent=ok?'Copied':'Select the text and press Ctrl+C'};
+  var old=function(){var ok=false;try{ok=document.execCommand('copy')}catch(e){}done(ok)};
+  if(navigator.clipboard)navigator.clipboard.writeText(t.value).then(function(){done(true)},old);else old();
+};
 addEventListener('hashchange',function(){location.reload()});
 D=load();
-if(D){$('app').hidden=false;draw();poll();slow();setInterval(poll,6000);setInterval(slow,30000);setInterval(status,1000)}
+if(D){loadLocal();$('app').hidden=false;changed();poll();slow();setInterval(poll,6000);setInterval(slow,30000);setInterval(status,1000)}
 else if(location.hash.length>1)$('s').textContent='The amounts in this link could not be read. Check that the whole link was copied.';
 </script></body></html>
