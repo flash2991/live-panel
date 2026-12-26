@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><meta name="referrer" content="no-referrer"><title>Money infographic</title>
+<style>
+:root{color-scheme:light dark;--bg:#fff;--fg:#191919;--mut:#666;--line:#e7e7e7;--base:#c2c2c2;--focus:#257de0;--in:#008a17;--out:#ee7fac;--inv:#f2a600;--etf:#257de0;--cry:#f47230;--cash:#00b894}
+@media(prefers-color-scheme:dark){:root{--bg:#191919;--fg:#efefef;--mut:#9c9c9c;--line:#303030;--base:#474747;--focus:#338ced;--in:#0aac23;--out:#e24d8b;--inv:#d28e05;--etf:#338ced;--cry:#e76624;--cash:#00a888}}
+*{box-sizing:border-box}[hidden]{display:none!important}
+body{margin:0;padding:16px;background:var(--bg);color:var(--fg);font:15px/1.4 system-ui,-apple-system,"Segoe UI",sans-serif}
+h2{font-size:16px;margin:0}.sub{color:var(--mut);font-size:13px;margin:2px 0 12px}
+section{margin-top:28px}.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(125px,1fr));gap:16px}
+.l{color:var(--mut);font-size:13px}.v{font-size:24px;font-weight:600;white-space:nowrap}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,420px),1fr));gap:0 40px}
+.key{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:13px;color:var(--mut);margin-bottom:8px}.dot{display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:6px}
+.cols{display:flex;gap:16px;border-bottom:1px solid var(--base)}.mon{flex:1;display:flex;gap:2px;align-items:flex-end;justify-content:center;height:190px}
+.bar{flex:1;max-width:30px;display:flex;flex-direction:column;justify-content:flex-end;height:100%}.bar b{font-size:11px;font-weight:400;text-align:center;white-space:nowrap;margin:0 -8px 2px}.bar i{display:block;border-radius:4px 4px 0 0;min-height:1px}
+.names{display:flex;gap:16px;font-size:13px;color:var(--mut);margin-top:4px}.names span{flex:1;text-align:center}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:10px}button{font:inherit;font-size:13px;color:inherit;background:var(--bg);border:1px solid var(--line);border-radius:6px;padding:4px 12px;min-height:32px;cursor:pointer}button[aria-pressed=true]{border-color:var(--fg);font-weight:600}
+button:focus-visible,summary:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.row{display:grid;grid-template-columns:104px 1fr 116px;gap:10px;align-items:center;padding:4px 0;font-size:14px}.row i{display:block;height:14px;border-radius:0 4px 4px 0;background:var(--out);min-width:1px}.row span:last-child{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}.row small{color:var(--mut);font-size:12px}
+.split{display:flex;gap:2px;height:28px;margin-bottom:12px}.split i{border-radius:4px;min-width:3px}
+.t{overflow-x:auto}table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}th,td{padding:6px 8px;text-align:right;border-top:1px solid var(--line);white-space:nowrap}th{color:var(--mut);font-weight:400;font-size:13px;border-top:0}th:first-child,td:first-child{text-align:left;padding-left:0}tr.sum td{font-weight:600}
+summary{cursor:pointer;color:var(--mut);font-size:14px}.foot{color:var(--mut);font-size:13px;border-top:1px solid var(--line);padding-top:10px;margin-top:24px}
+.chart svg{display:block;width:100%;height:230px;overflow:visible}.chart text{fill:var(--mut);font-size:12px;font-variant-numeric:tabular-nums}.chart .end{fill:var(--fg)}
+#tip{white-space:pre;position:fixed;pointer-events:none;background:var(--fg);color:var(--bg);font-size:13px;padding:5px 9px;border-radius:6px;z-index:2}
+</style></head><body>
+<div id="app" hidden>
+<div class="tiles" id="tiles"></div>
+<div class="two">
+<section><h2>Month by month</h2><p class="sub" id="ms"></p><div class="key" id="mk"></div><div class="cols" id="mc"></div><div class="names" id="mn"></div></section>
+<section><h2>Where you spent</h2><p class="sub" id="cs"></p><div class="btns" id="cb"></div><div id="cr"></div></section>
+</div>
+<div class="two">
+<section><h2>Your savings</h2><p class="sub" id="ss"></p><div class="chart" id="sc"></div></section>
+<section><h2>Your investments</h2><p class="sub" id="is"></p><div class="btns" id="ib"></div><div class="chart" id="ic"></div></section>
+</div>
+<section><h2>Where your money is now</h2><p class="sub" id="ws">Getting live prices…</p><div class="split" id="wb"></div><div class="t"><table><tbody id="wt"></tbody></table></div></section>
+<section><details><summary>All spending numbers in a table</summary><div class="t"><table id="at"></table></div></details></section>
+</div>
+<div class="foot" id="s">This page shows an infographic only when the amounts are in its link.</div>
+<div id="tip" hidden></div>
+<script>
+// This file holds no amounts. They come from the part of the link after "#",
+// which browsers do not send to the web host.
+// Format: #base64url(JSON) {asof:"date", m:[[month,income,spent,invested]], c:[[category,[one amount per month]]],
+//   t0:first day, sav:[[days after t0,EUR]], inv:[[days after t0,ETF EUR,crypto EUR]],
+//   cash:[[account,EUR]], h:[[coin,CoinGecko id,amount]], small:$, etf:[symbol,shares]}
+var $=function(x){return document.getElementById(x)};
+var esc=function(s){return String(s).replace(/[&<>"']/g,function(c){return '&#'+c.charCodeAt(0)+';'})};
+var e0=function(n){return n.toLocaleString('en-US',{style:'currency',currency:'EUR',maximumFractionDigits:0})};
+var e2=function(n){return n.toLocaleString('en-US',{style:'currency',currency:'EUR'})};
+var pct=function(a,b){return b>0?Math.round(a/b*100)+'%':'–'},add=function(a){return a.reduce(function(s,x){return s+x},0)};
+function load(){
+  try{
+    var d=JSON.parse(atob(location.hash.slice(1).replace(/-/g,'+').replace(/_/g,'/')));
+    var num=function(x){if(typeof x!=='number'||!isFinite(x)||x<0)throw 0};
+    if(!d.m.length||!d.c.length)throw 0;
+    d.m.forEach(function(r){[r[1],r[2],r[3]].forEach(num)});
+    d.c.forEach(function(r){if(r[1].length!==d.m.length)throw 0;r[1].forEach(num)});
+    d.cash.forEach(function(r){num(r[1])});d.h.forEach(function(r){if(!/^[a-z0-9-]+$/.test(r[1]))throw 0;num(r[2])});
+    if(!/^\d{4}-\d\d-\d\d$/.test(d.t0)||d.sav.length<2||d.inv.length<2)throw 0;d.sav.concat(d.inv).forEach(function(r){r.forEach(num)});
+    num(d.small);num(d.etf[1]);if(!/^[A-Z]+:[A-Z0-9.]+$/.test(d.etf[0]))throw 0;
+    return d;
+  }catch(e){return null}
+}
+var D=load();
+function tiles(){
+  var i=add(D.m.map(function(r){return r[1]})),o=add(D.m.map(function(r){return r[2]})),v=add(D.m.map(function(r){return r[3]})),k=i-o-v;
+  $('tiles').innerHTML=[['Income',i,''],['Spent',o,pct(o,i)+' of income'],['Invested',v,pct(v,i)+' of income'],['Kept',k,pct(k,i)+' of income']].map(function(t){
+    return '<div><div class="l">'+t[0]+'</div><div class="v">'+e0(t[1])+'</div><div class="l">'+t[2]+'</div></div>'}).join('');
+}
+var S=[['Income','--in'],['Spent','--out'],['Invested','--inv']];
+function months(){
+  var top=Math.max.apply(null,D.m.map(function(r){return Math.max(r[1],r[2],r[3])}))||1;
+  var w=D.m.reduce(function(a,b){return b[2]>a[2]?b:a});
+  $('ms').textContent='You spent the most in '+w[0]+': '+e0(w[2])+'.';
+  $('mk').innerHTML=S.map(function(s){return '<span><span class="dot" style="background:var('+s[1]+')"></span>'+s[0]+'</span>'}).join('');
+  $('mc').innerHTML=D.m.map(function(r){return '<div class="mon">'+S.map(function(s,j){var n=r[j+1];
+    return '<div class="bar" data-tip="'+esc(r[0])+' · '+s[0]+': '+e2(n)+'"><b>'+(n>=1000?(n/1000).toFixed(1)+'k':Math.round(n))+'</b><i style="height:'+(n/top*85)+'%;background:var('+s[1]+')"></i></div>'}).join('')+'</div>'}).join('');
+  $('mn').innerHTML=D.m.map(function(r){return '<span>'+esc(r[0])+'</span>'}).join('');
+}
+var sel=-1;
+function cats(){
+  var val=function(r){return sel<0?add(r[1]):r[1][sel]};
+  var l=D.c.map(function(r){return [r[0],val(r)]}).filter(function(r){return r[1]>0}).sort(function(a,b){return b[1]-a[1]}),sum=add(l.map(function(r){return r[1]}));
+  $('cs').textContent=l.length?(sel<0?'All months':D.m[sel][0])+': '+e0(sum)+'. Biggest: '+l[0][0]+', '+pct(l[0][1],sum)+'.':'No spending.';
+  $('cb').innerHTML=['All'].concat(D.m.map(function(r){return r[0]})).map(function(n,i){return '<button type="button" data-i="'+(i-1)+'" aria-pressed="'+(i-1===sel)+'">'+esc(n)+'</button>'}).join('');
+  $('cr').innerHTML=l.map(function(r){return '<div class="row" data-tip="'+esc(r[0])+': '+e2(r[1])+'"><span>'+esc(r[0])+'</span><span><i style="width:'+(r[1]/l[0][1]*100)+'%"></i></span><span>'+e0(r[1])+' <small>'+pct(r[1],sum)+'</small></span></div>'}).join('');
+}
+$('cb').onclick=function(e){var i=e.target.getAttribute('data-i');if(i===null)return;sel=+i;cats();$('cb').children[sel+1].focus()};
+function table(){
+  var rows=D.c.slice().sort(function(a,b){return add(b[1])-add(a[1])});
+  var tr=function(n,v,c){return '<tr'+(c?' class="sum"':'')+'><td>'+esc(n)+'</td>'+v.concat(add(v)).map(function(x){return '<td>'+(x?e2(x):'–')+'</td>'}).join('')+'</tr>'};
+  $('at').innerHTML='<thead><tr><th></th>'+D.m.map(function(r){return '<th>'+esc(r[0])+'</th>'}).join('')+'<th>Total</th></tr></thead><tbody>'+rows.map(function(r){return tr(r[0],r[1])}).join('')+tr('Total',D.m.map(function(m,i){return add(rows.map(function(r){return r[1][i]}))}),1)+'</tbody>';
+}
+// Line charts. rows: [[day, value, value...]], lines: [{name, color, i: position in the row}]
+var DAY=864e5,T0=D?Date.parse(D.t0+'T00:00:00Z'):0;
+function when(n,y){return new Date(T0+n*DAY).toLocaleDateString('en-GB',{day:'numeric',month:'short',year:y?'numeric':undefined,timeZone:'UTC'})}
+function lines(box,rows,ls){
+  var w=box.clientWidth||500,H=230,L=48,R=12,B=24,Tp=14,x0=rows[0][0],x1=rows[rows.length-1][0],v=[].concat.apply([],ls.map(function(l){return rows.map(function(r){return r[l.i]})}));
+  var lo=Math.min.apply(null,v),hi=Math.max.apply(null,v),raw=(hi-lo||hi||1)/4,p=Math.pow(10,Math.floor(Math.log10(raw))),st=[1,2,2.5,5,10].filter(function(s){return s*p>=raw})[0]*p;
+  lo=Math.floor(lo/st)*st;hi=Math.ceil(hi/st)*st;if(hi===lo)hi=lo+st;
+  var X=function(n){return L+(n-x0)/(x1-x0||1)*(w-L-R)},Y=function(n){return Tp+(hi-n)/(hi-lo)*(H-Tp-B)},s='';
+  for(var g=lo;g<=hi+st/2;g+=st)s+='<line x1="'+L+'" x2="'+(w-R)+'" y1="'+Y(g)+'" y2="'+Y(g)+'" stroke="var(--line)"/><text x="'+(L-8)+'" y="'+(Y(g)+4)+'" text-anchor="end">'+(g>=1000?'€'+(g/1000).toFixed(st%1000?1:0)+'k':'€'+Math.round(g))+'</text>';
+  var a=new Date(T0+x0*DAY),m=new Date(Date.UTC(a.getUTCFullYear(),a.getUTCMonth()+(a.getUTCDate()>1?1:0),1)),lastX=-99;
+  for(;(m-T0)/DAY<=x1;m=new Date(Date.UTC(m.getUTCFullYear(),m.getUTCMonth()+1,1))){var x=X((m-T0)/DAY);if(x-lastX<44||x>w-20)continue;lastX=x;s+='<text x="'+x+'" y="'+(H-4)+'" text-anchor="middle">'+m.toLocaleDateString('en-GB',{month:'short',timeZone:'UTC'})+'</text>'}
+  ls.forEach(function(l){var z=rows[rows.length-1];
+    s+='<path fill="none" stroke="var('+l.color+')" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" d="'+rows.map(function(r,i){return (i?'L':'M')+X(r[0]).toFixed(1)+' '+Y(r[l.i]).toFixed(1)}).join('')+'"/><circle cx="'+X(z[0])+'" cy="'+Y(z[l.i])+'" r="4" fill="var('+l.color+')" stroke="var(--bg)" stroke-width="2"/>'});
+  box.innerHTML='<svg role="img" aria-label="'+esc(ls.map(function(l){return l.name+': from '+e0(rows[0][l.i])+' to '+e0(rows[rows.length-1][l.i])}).join('. '))+'">'+s+'<line class="cur" y1="'+Tp+'" y2="'+(H-B)+'" stroke="var(--base)" visibility="hidden"/></svg>';
+  var cur=box.querySelector('.cur');
+  box.onpointermove=function(e){
+    var px=e.clientX-box.getBoundingClientRect().left,b=rows.reduce(function(a,r){return Math.abs(X(r[0])-px)<Math.abs(X(a[0])-px)?r:a});
+    cur.setAttribute('x1',X(b[0]));cur.setAttribute('x2',X(b[0]));cur.setAttribute('visibility','visible');
+    box.setAttribute('data-tip',when(b[0],1)+ls.map(function(l){return '\n'+l.name+': '+e0(b[l.i])}).join(''));
+  };
+  box.onpointerleave=function(){cur.setAttribute('visibility','hidden')};
+}
+function savings(){
+  var r=D.sav,a=r[0],z=r[r.length-1],d=z[1]-a[1];
+  $('ss').textContent=e0(z[1])+' in the bank on '+when(z[0])+'. '+(d<0?'−':'+')+e0(Math.abs(d))+' since '+when(a[0])+'.';
+  lines($('sc'),r,[{name:'Savings',color:'--cash',i:1}]);
+}
+var now=null,view=0,LN=[{name:'ETF',color:'--etf',i:1},{name:'Crypto',color:'--cry',i:2}];
+// Points after the last one in the link are kept in this browser, one per day the page is open
+function snaps(){try{return JSON.parse(localStorage.getItem('panel-history')||'{}')}catch(e){return {}}}
+function invest(){
+  var r=D.inv.slice(),end=r[r.length-1][0],s=snaps(),today=Math.floor((Date.now()-T0)/DAY);
+  Object.keys(s).map(Number).sort(function(a,b){return a-b}).forEach(function(k){if(k>end&&k<today&&s[k][0]>=0&&s[k][1]>=0)r.push([k,+s[k][0],+s[k][1]])});
+  if(now){if(today<=r[r.length-1][0])r.pop();r.push([today,now[0],now[1]])}
+  var z=r[r.length-1];
+  $('is').textContent='Worth '+(now?'now':'on '+when(z[0]))+': ETF '+e0(z[1])+', crypto '+e0(z[2])+'. New buys also push a line up.';
+  $('ib').innerHTML=['Both','ETF','Crypto'].map(function(n,i){return '<button type="button" data-i="'+i+'" aria-pressed="'+(i===view)+'">'+(i?'<span class="dot" style="background:var('+LN[i-1].color+')"></span>':'')+n+'</button>'}).join('');
+  lines($('ic'),r,view?[LN[view-1]]:LN);
+}
+$('ib').onclick=function(e){var b=e.target.closest('[data-i]');if(!b)return;view=+b.getAttribute('data-i');invest();$('ib').children[view].focus()};
+addEventListener('resize',function(){if(D){savings();invest()}});
+// Live part
+function js(u,o){return fetch(u,o||{cache:'no-store'}).then(function(r){if(!r.ok)throw 0;return r.json()})}
+// Buys added in the live panel in this same browser
+function added(){try{var x=JSON.parse(localStorage.getItem('panel-buys')||'{}');return (x.add||[]).filter(function(b){return (x.del||[]).indexOf(b[0])<0&&typeof b[1]==='string'&&b[3]>0})}catch(e){return []}}
+var last=0;
+function wealth(){
+  var coins=D.h.map(function(r){return [r[1],r[2]]}),funds=[[D.etf[0],D.etf[1]]];
+  added().forEach(function(b){
+    var k=b[1],h=D.h.filter(function(r){return r[0]===k})[0];
+    if(k==='ETF')funds.push([D.etf[0],b[3]]);else if(k.slice(0,2)==='t:')funds.push([k.slice(2),b[3]]);
+    else if(k.slice(0,2)==='c:')coins.push([k.slice(2),b[3]]);else if(h)coins.push([h[1],b[3]]);
+  });
+  var uniq=function(a){return a.map(function(r){return r[0]}).filter(function(x,i,l){return l.indexOf(x)===i})};
+  Promise.all([
+    js('https://api.coinbase.com/v2/exchange-rates?currency=EUR'),
+    js('https://coins.llama.fi/prices/current/'+uniq(coins).map(function(i){return 'coingecko:'+encodeURIComponent(i)}).join(',')),
+    js('https://scanner.tradingview.com/global/scan',{method:'POST',body:JSON.stringify({symbols:{tickers:uniq(funds)},columns:['close','currency']})})
+  ]).then(function(r){
+    var X=r[0].data.rates,usd=+X.USD,c=D.small,f=0;if(!(usd>0))throw 0;
+    coins.forEach(function(k){var p=r[1].coins['coingecko:'+k[0]];if(!p||!(p.price>0))throw 0;c+=p.price*k[1]});
+    funds.forEach(function(k){var p=r[2].data.filter(function(x){return x.s===k[0]})[0];if(!p||!(p.d[0]>0))throw 0;
+      var cur=p.d[1],m={GBX:'GBP',ZAC:'ZAR',ILA:'ILS'}[cur],q=cur==='EUR'?1:+X[m||cur];if(!(q>0))throw 0;f+=p.d[0]*k[1]/q/(m?100:1)});
+    var cash=add(D.cash.map(function(k){return k[1]})),all=[['ETF','--etf',f],['Crypto','--cry',c/usd],['Cash','--cash',cash]],sum=add(all.map(function(a){return a[2]}));
+    last=Date.now();now=[f,c/usd];
+    try{var sn=snaps();sn[Math.floor((last-T0)/DAY)]=[Math.round(f),Math.round(c/usd)];localStorage.setItem('panel-history',JSON.stringify(sn))}catch(e){}
+    if(!document.querySelector('#ib :focus'))invest();
+    $('ws').textContent='Total '+e0(sum)+'. '+pct(cash,sum)+' of it is cash.';
+    $('wb').innerHTML=all.map(function(a){return '<i style="flex:'+(a[2]/sum)+' 1 0;background:var('+a[1]+')" data-tip="'+a[0]+': '+e2(a[2])+'"></i>'}).join('');
+    $('wt').innerHTML=all.map(function(a){return '<tr><td><span class="dot" style="background:var('+a[1]+')"></span>'+a[0]+'</td><td>'+e2(a[2])+'</td><td>'+pct(a[2],sum)+'</td></tr>'}).join('')+'<tr class="sum"><td>Total</td><td>'+e2(sum)+'</td><td></td></tr>';
+  }).catch(function(){if(!last)$('ws').textContent='Live prices did not answer. Trying again…'}).then(foot);
+}
+function foot(){$('s').textContent='Income, spending and cash: from bank statements up to '+D.asof+', not live. ETF and crypto: '+(last?Date.now()-last>120000?'prices are old, reconnecting…':'live prices, updated '+new Date(last).toLocaleTimeString('en-GB',{hour:'2-digit',minute:'2-digit',second:'2-digit'})+'.':'waiting for live prices.')}
+document.addEventListener('pointermove',function(e){
+  var t=e.target.closest&&e.target.closest('[data-tip]'),p=$('tip');p.hidden=!t;if(!t)return;
+  p.textContent=t.getAttribute('data-tip');p.style.left=Math.max(4,Math.min(e.clientX+12,innerWidth-p.offsetWidth-8))+'px';p.style.top=Math.max(4,e.clientY-34)+'px';
+});
+document.addEventListener('pointerleave',function(){$('tip').hidden=true});
+addEventListener('hashchange',function(){location.reload()});
+if(D){$('app').hidden=false;tiles();months();cats();savings();invest();table();foot();wealth();setInterval(wealth,30000)}
+else if(location.hash.length>1)$('s').textContent='The amounts in this link could not be read. Check that the whole link was copied.';
+</script></body></html>
