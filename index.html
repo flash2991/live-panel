@@ -19,10 +19,9 @@ th{color:var(--mut);font-size:13px;font-weight:400;border-top:0}th:first-child,t
 <div><div class="l">Real profit / loss</div><div class="v" id="g">…</div></div>
 <div><div class="l">Real profit / loss %</div><div class="v" id="c">…</div></div>
 </div>
+<div class="t"><table><thead><tr><th></th><th>Price now</th><th>Quantity</th><th>Value now</th><th>Gain / loss</th></tr></thead><tbody id="b"></tbody></table></div>
 <h2>Real money</h2>
 <div class="t"><table><thead><tr><th></th><th>Put in</th><th>Taken out</th><th>Still in</th><th>Worth now</th><th>Profit / loss</th><th>%</th></tr></thead><tbody id="r"></tbody></table></div>
-<h2>Each investment, compared with its price when bought</h2>
-<div class="t"><table><thead><tr><th></th><th>Amount</th><th>Price now</th><th>Worth now</th><th>Gain / loss</th><th>%</th></tr></thead><tbody id="b"></tbody></table></div>
 </div>
 <div id="s">This page shows a portfolio only when the amounts are in its link.</div>
 <script>
@@ -45,13 +44,14 @@ var f=function(n,c){return n.toLocaleString('en-US',{style:'currency',currency:c
 var sg=function(n){return(n>=0?'+':'')+f(n)},pc=function(n){return(n>=0?'+':'')+n.toFixed(1)+'%'},cl=function(n){return n>=0?'up':'down'};
 var gl=function(g,base){return '<td class="'+cl(g)+'">'+sg(g)+'</td><td class="'+cl(g)+'">'+(base>0?pc(g/base*100):'–')+'</td>'};
 var W='<td>…</td>';
+var one=function(g,base){return '<td class="'+cl(g)+'">'+sg(g)+(base>0?' ('+pc(g/base*100)+')':'')+'</td>'};
 function real(name,put,out,now){var n=put-out;return '<tr><td>'+name+'</td><td>'+f(put)+'</td><td>'+f(out)+'</td><td>'+f(n)+'</td>'+(now===null?W+W+W:'<td>'+f(now)+'</td>'+gl(now-n,n))+'</tr>'}
 function draw(){
   var ok=eur>0,sum=D.small,h='',n=D.etf[1],cost=D.etf[2],ev=etf?etf*n:null;
-  h+='<tr><td>ETF</td><td>'+n.toFixed(4)+'</td><td>'+(etf?'€'+etf.toFixed(3):'…')+'</td>'+(ev===null?W+W+W:'<td>'+f(ev)+'</td>'+gl(ev-cost,cost))+'</tr>';
+  h+='<tr><td>ETF</td><td>'+(etf?'€'+etf.toFixed(3):'…')+'</td><td>'+n.toFixed(4)+'</td>'+(ev===null?W+W:'<td>'+f(ev)+'</td>'+one(ev-cost,cost))+'</tr>';
   D.h.forEach(function(r){var p=P[r[0]];if(!p)ok=false;else sum+=p*r[1];
-    h+='<tr><td>'+r[0]+'</td><td>'+r[1].toLocaleString('en-US',{maximumFractionDigits:6})+'</td><td>'+(p?f(p,'USD'):'…')+'</td>'+(p&&eur?'<td>'+f(p*r[1]/eur)+'</td>'+gl((p*r[1]-r[2])/eur,r[2]/eur):W+W+W)+'</tr>'});
-  if(D.small)h+='<tr><td>Small coins</td><td class="n">–</td><td class="n">not live</td><td>'+(eur?f(D.small/eur):'…')+'</td><td class="n">–</td><td class="n">–</td></tr>';
+    h+='<tr><td>'+r[0]+'</td><td>'+(p?f(p,'USD'):'…')+'</td><td>'+r[1].toLocaleString('en-US',{maximumFractionDigits:6})+'</td>'+(p&&eur?'<td>'+f(p*r[1]/eur)+'</td>'+one((p*r[1]-r[2])/eur,r[2]/eur):W+W)+'</tr>'});
+  if(D.small)h+='<tr><td>Small coins</td><td class="n">not live</td><td class="n">–</td><td>'+(eur?f(D.small/eur):'…')+'</td><td class="n">–</td></tr>';
   $('b').innerHTML=h;
   var cv=ok?sum/eur:null,all=cv!==null&&ev!==null?cv+ev:null,net=D.in-D.out+cost;
   $('r').innerHTML=real('Crypto',D.in,D.out,cv)+real('ETF',cost,0,ev)+real('Total',D.in+cost,D.out,all);
