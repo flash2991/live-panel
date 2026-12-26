@@ -17,6 +17,7 @@ button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid 
 form{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;align-items:end;border:1px solid var(--line);border-radius:8px;padding:14px;margin:0 0 16px}
 label{display:block;color:var(--mut);font-size:13px}label input,label select{display:block;width:100%;margin-top:4px;color:var(--fg);font-size:15px}
 .w{grid-column:1/-1;margin:0;font-size:14px}.r{display:flex;flex-wrap:wrap;gap:8px}
+#fr button{text-align:left;padding:5px 10px;min-height:32px;font-size:14px}#fr button.wide{flex:1 1 100%}#fr span{color:var(--mut)}
 #sync{border:1px solid var(--line);border-radius:8px;padding:12px 14px;margin:0 0 16px;font-size:14px}#sync p{margin:0 0 8px}textarea{width:100%;font-size:12px;margin-top:8px}
 </style></head><body>
 <div id="app" hidden>
@@ -28,14 +29,14 @@ label{display:block;color:var(--mut);font-size:13px}label input,label select{dis
 </div>
 <div style="margin-bottom:12px"><button id="open" type="button" class="p">+ Add a buy</button></div>
 <form id="form" hidden novalidate>
-<label>Coin or ETF<input id="fc" list="coins" autocomplete="off" placeholder="BTC, or a new coin"></label>
+<label class="w">Coin or ETF<input id="fc" autocomplete="off" placeholder="Name, short name or ISIN: BTC, Monero, VWCE"></label>
+<div class="w r" id="fr" aria-live="polite"></div>
 <label>Day<input id="fd" type="date"></label>
 <label>Quantity<input id="fq" inputmode="decimal" autocomplete="off" placeholder="0.01"></label>
 <label>Buy price for 1<input id="fp" inputmode="decimal" autocomplete="off" placeholder="49000"></label>
 <label>Price is in<select id="fu"><option value="USD">$ dollars</option><option value="EUR">€ euros</option></select></label>
 <p class="w" id="fm" aria-live="polite"></p>
 <div class="w r"><button id="fs" type="submit" class="p">Save buy</button><button id="fx" type="button">Cancel</button></div>
-<datalist id="coins"></datalist>
 </form>
 <div id="sync" hidden><p id="sm"></p><button id="cp" type="button">Copy new link</button><textarea id="lk" rows="3" readonly hidden aria-label="New link"></textarea></div>
 <div class="t"><table><thead><tr><th></th><th>Price now</th><th>Quantity</th><th>Value now</th><th>Gain / loss</th></tr></thead><tbody id="b"></tbody></table></div>
@@ -49,11 +50,12 @@ label{display:block;color:var(--mut);font-size:13px}label input,label select{dis
 // This file holds no amounts. They come from the part of the link after "#",
 // which browsers do not send to the web host, and from buys saved in this browser.
 // Link: #base64url(JSON) {h:[[coin,amount,cost $]],small:$,etf:[symbol,shares,cost EUR],in:EUR,out:EUR,b:[buy]}
-// Buy: [id, coin or "ETF", "YYYY-MM-DD", quantity, price for 1, "USD"|"EUR", dollars for 1 euro that day]
+// Buy: [id, key, "YYYY-MM-DD", quantity, price for 1, "USD"|"EUR", dollars for 1 euro that day, short name]
+// Key: "ETF" (the one in the link), a coin short name, "c:<CoinGecko id>" or "t:<TradingView symbol>"
 var D=null,L={add:[],del:[]},M=null,$=function(x){return document.getElementById(x)};
-var COIN=/^[A-Z0-9]{1,12}$/;
+var COIN=/^[A-Z0-9]{1,12}$/,KEY=/^([A-Z0-9]{1,12}|c:[A-Za-z0-9_.-]{1,100}|t:[A-Z0-9_]{1,20}:[A-Z0-9_.&!-]{1,30})$/,NAME=/^[A-Za-z0-9 .&_-]{1,16}$/;
 function num(x){if(typeof x!=='number'||!isFinite(x)||x<0)throw 0;return x}
-function goodBuy(b){try{return Array.isArray(b)&&/^[a-z0-9]{1,20}$/.test(b[0])&&COIN.test(b[1])&&/^\d{4}-\d\d-\d\d$/.test(b[2])&&num(b[3])>0&&num(b[4])>=0&&(b[5]==='USD'||b[5]==='EUR')&&num(b[6])>0}catch(e){return false}}
+function goodBuy(b){try{return Array.isArray(b)&&/^[a-z0-9]{1,20}$/.test(b[0])&&KEY.test(b[1])&&(b[7]===undefined||NAME.test(b[7]))&&/^\d{4}-\d\d-\d\d$/.test(b[2])&&num(b[3])>0&&num(b[4])>=0&&(b[5]==='USD'||b[5]==='EUR')&&num(b[6])>0}catch(e){return false}}
 function load(){
   try{
     var d=JSON.parse(atob(location.hash.slice(1).replace(/-/g,'+').replace(/_/g,'/')));
@@ -72,17 +74,24 @@ function buys(){
 }
 function usdCost(b){return b[3]*b[4]*(b[5]==='EUR'?b[6]:1)}
 function eurCost(b){return b[3]*b[4]/(b[5]==='USD'?b[6]:1)}
+function isEtf(k){return k==='ETF'||k.slice(0,2)==='t:'}
+function short(k,name){return (name||(k==='ETF'?D.etf[0].split(':')[1]:k.replace(/^c:|^t:.*:/,'')))+(isEtf(k)?' (ETF)':'')}
+// rows: {k, label, n, cost} - cost in euros for ETFs, in dollars for coins
 function model(){
-  var m={h:D.h.map(function(r){return r.slice()}),n:D.etf[1],cost:D.etf[2],inn:D.in};
+  var m={rows:[{k:'ETF',label:short('ETF'),n:D.etf[1],cost:D.etf[2]}],inn:D.in,cost:0};
+  D.h.forEach(function(r){m.rows.push({k:r[0],label:r[0],n:r[1],cost:r[2]})});
   buys().forEach(function(b){
-    if(b[1]==='ETF'){m.n+=b[3];m.cost+=eurCost(b);return}
-    var r=m.h.filter(function(r){return r[0]===b[1]})[0];if(!r){r=[b[1],0,0];m.h.push(r)}
-    r[1]+=b[3];r[2]+=usdCost(b);m.inn+=eurCost(b);
+    var r=m.rows.filter(function(r){return r.k===b[1]})[0];
+    if(!r){r={k:b[1],label:short(b[1],b[7]),n:0,cost:0};m.rows.push(r)}
+    r.n+=b[3];if(isEtf(b[1]))r.cost+=eurCost(b);else{r.cost+=usdCost(b);m.inn+=eurCost(b)}
   });
+  m.etf=m.rows.filter(function(r){return isEtf(r.k)});m.coin=m.rows.filter(function(r){return !isEtf(r.k)});
+  m.etf.forEach(function(r){m.cost+=r.cost});
   M=m;
 }
-var P={},T={},eur=0,eurT=0,etf=0,etfT=0;
-var f=function(n,c){return n.toLocaleString('en-US',{style:'currency',currency:c||'EUR',maximumFractionDigits:n>0&&n<10&&c?4:2})};
+// P: coin prices in dollars, E: ETF prices in euros, T: when each price arrived, X: currencies for 1 euro
+var P={},E={},T={},X={},eur=0,eurT=0,etfT=0,heldIsin='';
+var f=function(n,c){return n.toLocaleString('en-US',{style:'currency',currency:c||'EUR',maximumFractionDigits:!c||!(n>0)||n>=10?2:n>=0.01?4:Math.min(12,3-Math.floor(Math.log10(n)))})};
 var q=function(n){return n.toLocaleString('en-US',{maximumFractionDigits:8})};
 var sg=function(n){return(n>=0?'+':'')+f(n)},pc=function(n){return(n>=0?'+':'')+n.toFixed(1)+'%'},cl=function(n){return n>=0?'up':'down'};
 var gl=function(g,base){return '<td class="'+cl(g)+'">'+sg(g)+'</td><td class="'+cl(g)+'">'+(base>0?pc(g/base*100):'–')+'</td>'};
@@ -90,12 +99,14 @@ var W='<td>…</td>';
 var one=function(g,base){return '<td class="'+cl(g)+'">'+sg(g)+(base>0?' ('+pc(g/base*100)+')':'')+'</td>'};
 function real(name,put,out,now){var n=put-out;return '<tr><td>'+name+'</td><td>'+f(put)+'</td><td>'+f(out)+'</td><td>'+f(n)+'</td>'+(now===null?W+W+W:'<td>'+f(now)+'</td>'+gl(now-n,n))+'</tr>'}
 function draw(){
-  var ok=eur>0,sum=D.small,h='',ev=etf?etf*M.n:null;
-  h+='<tr><td>ETF</td><td>'+(etf?'€'+etf.toFixed(3):'…')+'</td><td>'+M.n.toFixed(4)+'</td>'+(ev===null?W+W:'<td>'+f(ev)+'</td>'+one(ev-M.cost,M.cost))+'</tr>';
-  M.h.forEach(function(r){var p=P[r[0]];if(!p)ok=false;else sum+=p*r[1];
-    h+='<tr><td>'+r[0]+'</td><td>'+(p?f(p,'USD'):'…')+'</td><td>'+r[1].toLocaleString('en-US',{maximumFractionDigits:6})+'</td>'+(p&&eur?'<td>'+f(p*r[1]/eur)+'</td>'+one((p*r[1]-r[2])/eur,r[2]/eur):W+W)+'</tr>'});
+  var ok=eur>0,okE=true,sum=D.small,ev=0,h='';
+  M.etf.forEach(function(r){var p=E[r.k];if(!p)okE=false;else ev+=p*r.n;
+    h+='<tr><td>'+r.label+'</td><td>'+(p?f(p,'EUR'):'…')+'</td><td>'+r.n.toLocaleString('en-US',{maximumFractionDigits:4})+'</td>'+(p?'<td>'+f(p*r.n)+'</td>'+one(p*r.n-r.cost,r.cost):W+W)+'</tr>'});
+  M.coin.forEach(function(r){var p=P[r.k];if(!p)ok=false;else sum+=p*r.n;
+    h+='<tr><td>'+r.label+'</td><td>'+(p?f(p,'USD'):'…')+'</td><td>'+r.n.toLocaleString('en-US',{maximumFractionDigits:6})+'</td>'+(p&&eur?'<td>'+f(p*r.n/eur)+'</td>'+one((p*r.n-r.cost)/eur,r.cost/eur):W+W)+'</tr>'});
   if(D.small)h+='<tr><td>Small coins</td><td class="n">not live</td><td class="n">–</td><td>'+(eur?f(D.small/eur):'…')+'</td><td class="n">–</td></tr>';
   $('b').innerHTML=h;
+  if(!okE)ev=null;
   var cv=ok?sum/eur:null,all=cv!==null&&ev!==null?cv+ev:null,net=M.inn-D.out+M.cost;
   $('r').innerHTML=real('Crypto',M.inn,D.out,cv)+real('ETF',M.cost,0,ev)+real('Total',M.inn+M.cost,D.out,all);
   $('i').textContent=f(net);
@@ -112,31 +123,51 @@ function changed(){
   model();
   var b=buys(),ids=D.b.map(function(x){return x[0]});
   $('bw').hidden=!b.length;
-  $('bl').innerHTML=b.map(function(x){return '<tr><td>'+x[1]+'</td><td>'+x[2]+'</td><td>'+q(x[3])+'</td><td>'+f(x[4],x[5])+'</td><td>'+f(x[3]*x[4],x[5])+'</td><td><button type="button" class="x" data-id="'+x[0]+'" aria-label="Remove '+x[1]+' buy of '+x[2]+'">Remove</button></td></tr>'}).join('');
+  $('bl').innerHTML=b.map(function(x){return '<tr><td>'+short(x[1],x[7])+'</td><td>'+x[2]+'</td><td>'+q(x[3])+'</td><td>'+f(x[4],x[5])+'</td><td>'+f(x[3]*x[4],x[5])+'</td><td><button type="button" class="x" data-id="'+x[0]+'" aria-label="Remove '+short(x[1],x[7])+' buy of '+x[2]+'">Remove</button></td></tr>'}).join('');
   var diff=b.filter(function(x){return ids.indexOf(x[0])<0}).length+ids.filter(function(i){return L.del.indexOf(i)>=0}).length;
   $('sync').hidden=!diff;$('lk').hidden=true;$('cp').textContent='Copy new link';
   $('sm').textContent=diff+(diff===1?' change is':' changes are')+' saved only in this app on this device. To keep '+(diff===1?'it':'them')+' safe and see '+(diff===1?'it':'them')+' everywhere, copy the new link and use it for this panel in Notion. The link contains your amounts: keep it private.';
-  $('coins').innerHTML=['ETF'].concat(M.h.map(function(r){return r[0]})).map(function(c){return '<option value="'+c+'">'}).join('');
   draw();
 }
 function js(u,o){return fetch(u,o||{cache:'no-store'}).then(function(x){if(!x.ok)throw 0;return x.json()})}
 function set(c,p){if(p>0){P[c]=p;T[c]=Date.now()}}
 function cb(c){return js('https://api.exchange.coinbase.com/products/'+c+'-USD/ticker').then(function(d){return +d.price})}
 function hl(){return js('https://api.hyperliquid.xyz/info',{method:'POST',headers:{'Content-Type':'application/json'},body:'{"type":"allMids"}'})}
+function old(k,ms){return Date.now()-(T[k]||0)>=ms}
 function poll(){
-  Promise.all(M.h.map(function(r){return cb(r[0]).then(function(p){set(r[0],p)}).catch(function(){})})).then(function(){
-    if(M.h.every(function(r){return Date.now()-(T[r[0]]||0)<20000}))return;
-    return hl().then(function(d){M.h.forEach(function(r){if(Date.now()-(T[r[0]]||0)>=20000)set(r[0],+d[r[0]])})}).catch(function(){});
+  var c=M.coin.filter(function(r){return r.k.slice(0,2)!=='c:'}).map(function(r){return r.k});
+  Promise.all(c.map(function(k){return cb(k).then(function(p){set(k,p)}).catch(function(){})})).then(function(){
+    if(!c.some(function(k){return old(k,20000)}))return;
+    return hl().then(function(d){c.forEach(function(k){if(old(k,20000))set(k,+d[k])})}).catch(function(){});
   }).then(draw);
 }
+// Coins found by search: DefiLlama first, CoinGecko if it has no fresh price
+function more(keys){
+  var ids=keys.map(function(k){return k.slice(2)});if(!ids.length)return Promise.resolve();
+  return js('https://coins.llama.fi/prices/current/'+ids.map(function(i){return 'coingecko:'+encodeURIComponent(i)}).join(',')).then(function(d){
+    ids.forEach(function(i){var x=d.coins['coingecko:'+i];if(x&&Date.now()/1000-x.timestamp<3600)set('c:'+i,+x.price)});
+  }).catch(function(){}).then(function(){
+    var left=ids.filter(function(i){return old('c:'+i,60000)});if(!left.length)return;
+    return js('https://api.coingecko.com/api/v3/simple/price?vs_currencies=usd&ids='+left.map(encodeURIComponent).join(',')).then(function(d){left.forEach(function(i){if(d[i])set('c:'+i,+d[i].usd)})}).catch(function(){});
+  });
+}
+function scan(q){return js('https://scanner.tradingview.com/global/scan',{method:'POST',body:JSON.stringify(q)}).then(function(d){return d.data||[]})}
+function sym(k){return k==='ETF'?D.etf[0]:k.slice(2)}
+function inEur(p,c){var part={GBX:'GBP',ZAC:'ZAR',ILA:'ILS'}[c];if(part)return X[part]?p/100/X[part]:0;return c==='EUR'?p:X[c]?p/X[c]:0}
+function etfs(keys){
+  return scan({symbols:{tickers:keys.map(sym)},columns:['close','currency','isin']}).then(function(a){
+    keys.forEach(function(k){a.forEach(function(x){if(x.s!==sym(k))return;var p=inEur(+x.d[0],x.d[1]);if(p>0){E[k]=p;T[k]=Date.now()}if(k==='ETF')heldIsin=x.d[2]||''})});
+  });
+}
+function rates(){return js('https://api.coinbase.com/v2/exchange-rates?currency=EUR').then(function(d){X={};for(var c in d.data.rates)if(+d.data.rates[c]>0)X[c]=+d.data.rates[c];if(X.USD){eur=X.USD;eurT=Date.now()}}).catch(function(){})}
 function slow(){
-  js('https://api.coinbase.com/v2/exchange-rates?currency=EUR').then(function(d){var x=+d.data.rates.USD;if(x>0){eur=x;eurT=Date.now();draw()}}).catch(function(){});
-  js('https://scanner.tradingview.com/symbol?symbol='+D.etf[0]+'&fields=close,currency').then(function(d){var x=d.currency==='EUR'?+d.close:0;if(x>0){etf=x;etfT=Date.now();draw()}}).catch(function(){});
+  rates().then(function(){draw();return etfs(M.etf.map(function(r){return r.k}))}).catch(function(){}).then(draw);
+  more(M.coin.filter(function(r){return r.k.slice(0,2)==='c:'}).map(function(r){return r.k})).then(draw);
 }
 function status(){
-  var o=M.h.reduce(function(m,r){return Math.min(m,T[r[0]]||0)},Infinity),a=Math.round((Date.now()-o)/1000),m=[];
-  m.push(!o?'Waiting for crypto prices. If this stays, the panel cannot reach the internet.':a>60?'Some crypto prices are '+a+' s old, reconnecting…':'Crypto live, updated '+a+' s ago');
-  m.push(!etfT?'waiting for ETF price':Date.now()-etfT>120000?'ETF price is old, reconnecting…':'ETF price can be delayed, and moves only when the exchange is open');
+  var low=function(rows){return rows.reduce(function(m,r){return Math.min(m,T[r.k]||0)},Infinity)},o=low(M.coin),e=low(M.etf),a=Math.round((Date.now()-o)/1000),m=[];
+  m.push(!o?'Waiting for crypto prices. If this stays, the panel cannot reach the internet.':a>90?'Some crypto prices are '+a+' s old, reconnecting…':'Crypto live, updated '+a+' s ago');
+  m.push(!e?'waiting for ETF price':Date.now()-e>120000?'ETF price is old, reconnecting…':'ETF price can be delayed, and moves only when the exchange is open');
   if(eur)m.push('€1 = $'+eur.toFixed(4)+(Date.now()-eurT>300000?' (old)':''));
   $('s').textContent=m.join(' · ');
 }
@@ -147,39 +178,115 @@ function dec(s){s=s.replace(/[\s$€]/g,'');var c=s.lastIndexOf(','),p=s.lastInd
   if(c>=0&&p>=0)s=c>p?s.replace(/\./g,'').replace(',','.'):s.replace(/,/g,'');else s=s.replace(',','.');
   return /^\d*\.?\d+$|^\d+\.$/.test(s)?+s:NaN}
 function msg(t,bad){$('fm').textContent=t;$('fm').className='w'+(bad?' down':'')}
-function coin(){return $('fc').value.trim().toUpperCase()}
+// Search. pick = {k, name}: what the buy will be added to
+var pick=null,turn=0,timer=0;
+var IDS={BTC:'bitcoin',ETH:'ethereum',SOL:'solana',AAVE:'aave',PENDLE:'pendle',LINK:'chainlink',HYPE:'hyperliquid',TAO:'bittensor'};
+var BEST=['EURONEXT','MIL','XETR','GETTEX','TRADEGATE','FWB','VIE','AMEX','NASDAQ','NYSE','LSE','SIX'];
+function rank(s){var i=BEST.indexOf(s.split(':')[0]);return i<0?99:i}
+function clean(s,alt){s=String(s||'').toUpperCase().replace(/[^A-Z0-9 .&_-]/g,'').slice(0,16).trim();return s||alt.replace(/[^A-Za-z0-9 .&_-]/g,'').slice(0,16)||'?'}
+function choose(p,cur){turn++;clearTimeout(timer);pick=p;$('fc').value=p.name+(isEtf(p.k)?' (ETF)':'');$('fr').textContent='';$('fu').value=cur;preview();$('fq').focus()}
+function add(p,text,wide){var b=document.createElement('button');b.type='button';b.textContent=p.name;if(wide)b.className='wide';
+  if(text){var s=document.createElement('span');s.textContent='  '+text;b.appendChild(s)}
+  b.onclick=function(){choose(p,isEtf(p.k)?'EUR':'USD')};$('fr').appendChild(b)}
+function note(t){var s=document.createElement('span');s.textContent=t;$('fr').appendChild(s)}
+function held(txt){return M.rows.filter(function(r){return r.label.toUpperCase().indexOf(txt.toUpperCase())>=0}).map(function(r){return {k:r.k,name:r.label.replace(/ \(ETF\)$/,'')}})}
+var COLS=['name','description','close','currency','isin'];
+function findEtf(txt){
+  var up=txt.toUpperCase(),kind={left:'type',operation:'in_range',right:['fund','structured']};
+  var ask=function(l,o,r){return scan({filter:[{left:l,operation:o,right:r},kind],columns:COLS,sort:{sortBy:'aum',sortOrder:'desc'},range:[0,150]})};
+  var isin=/^[A-Z]{2}[A-Z0-9]{9}\d$/.test(up);
+  return Promise.all(isin?[ask('isin','equal',up)]:[ask('name','equal',up),ask('description','match',txt)]).then(function(l){
+    var by={},out=[];
+    [].concat.apply([],l).forEach(function(x){
+      if(!(x.d[2]>0)||!KEY.test('t:'+x.s))return;var id=x.d[4]||x.s,g=by[id];
+      if(!g){g=by[id]={s:x.s,d:x.d};out.push(g)}else if(rank(x.s)<rank(g.s)){g.s=x.s;g.d=x.d}
+    });
+    return out.slice(0,6);
+  });
+}
+// The 250 biggest coins are kept for a week, so most searches do not use the coin search, which has a limit per minute
+var BIG=[],asked={};
+function loadBig(){
+  if(BIG.length)return Promise.resolve();
+  try{var x=JSON.parse(localStorage.getItem('panel-coins')||'null');if(x&&Date.now()-x.t<6048e5){BIG=x.c;return Promise.resolve()}}catch(e){}
+  return js('https://api.coingecko.com/api/v3/coins/markets?vs_currency=usd&per_page=250&page=1').then(function(d){
+    BIG=d.map(function(c){return {id:c.id,symbol:c.symbol,name:c.name,market_cap_rank:c.market_cap_rank}});
+    try{localStorage.setItem('panel-coins',JSON.stringify({t:Date.now(),c:BIG}))}catch(e){}
+  }).catch(function(){});
+}
+function findCoin(txt){
+  var low=txt.toLowerCase(),have=M.coin.map(function(r){return r.k.slice(0,2)==='c:'?r.k.slice(2):IDS[r.k]});
+  return loadBig().then(function(){
+    if(asked[low])return asked[low];
+    return js('https://api.coingecko.com/api/v3/search?query='+encodeURIComponent(txt)).then(function(d){return asked[low]=d.coins}).catch(function(){return null});
+  }).then(function(far){
+    var seen={},same=function(c){return String(c.symbol).toLowerCase()===low||String(c.name).toLowerCase()===low?0:1};
+    var near=BIG.filter(function(c){return c.symbol.toLowerCase().indexOf(low)===0||c.name.toLowerCase().indexOf(low)>=0});
+    var out=near.concat(far||[]).filter(function(c){if(seen[c.id]||!KEY.test('c:'+c.id)||have.indexOf(c.id)>=0)return false;seen[c.id]=1;return true})
+      .sort(function(a,b){return same(a)-same(b)||(a.market_cap_rank||1e9)-(b.market_cap_rank||1e9)}).slice(0,6);
+    out.part=!far;return out;
+  });
+}
+function search(){
+  var txt=$('fc').value.trim(),me=++turn;$('fr').textContent='';
+  var h=held(txt);h.forEach(function(p){add(p,txt?'you have it':'')});
+  if(txt.length<2){note(txt?'':'or type to search for another one');return}
+  note('Searching…');
+  timer=setTimeout(function(){
+    var bad=function(){return null};
+    Promise.all([findCoin(txt).catch(bad),findEtf(txt).catch(bad)]).then(function(r){
+      if(me!==turn)return;
+      $('fr').textContent='';h.forEach(function(p){add(p,'you have it')});var n=h.length;
+      (r[0]||[]).forEach(function(c){n++;add({k:'c:'+c.id,name:clean(c.symbol,c.id)},c.name+' · coin'+(c.market_cap_rank?' · no. '+c.market_cap_rank+' by size':' · small or unranked, check the name'),true)});
+      (r[1]||[]).forEach(function(e){
+        if(e.d[4]&&e.d[4]===heldIsin){if(!h.some(function(p){return p.k==='ETF'})){n++;add({k:'ETF',name:D.etf[0].split(':')[1]},e.d[1]+' · you have it',true)}return}
+        var mine=M.etf.filter(function(m){return m.k==='t:'+e.s})[0];if(mine)return;
+        n++;add({k:'t:'+e.s,name:clean(e.d[0],e.s),isin:e.d[4]},e.d[1]+' · ETF · '+e.s.split(':')[0],true)});
+      if(!r[0]||r[0].part)note('Only the biggest coins were searched just now. If yours is missing, wait a minute and type it again.');
+      if(!r[1])note('The ETF search did not answer. Try again in a moment.');
+      if(!n&&r[0]&&!r[0].part&&r[1])note('Nothing found. Try the full name or the ISIN.');
+    });
+  },700);
+}
 function preview(){
-  if(coin()==='ETF')$('fu').value='EUR';$('fu').disabled=coin()==='ETF';
   var a=dec($('fq').value),b=dec($('fp').value);
   msg(a>0&&b>=0?q(a)+' × '+f(b,$('fu').value)+' = '+f(a*b,$('fu').value)+' in total. Check that this is what you paid.':'');
 }
-function show(on){$('form').hidden=!on;$('open').hidden=on;if(on){$('fd').max=today();if(!$('fd').value)$('fd').value=today();preview();$('fc').focus()}else{$('fc').value=$('fq').value=$('fp').value='';$('fu').disabled=false;msg('')}}
-function hasPrice(c){
-  if(c==='ETF'||P[c])return Promise.resolve(true);
-  return cb(c).catch(function(){return 0}).then(function(p){if(p>0){set(c,p);return true}
-    return hl().then(function(d){if(+d[c]>0){set(c,+d[c]);return true}return false})});
+function show(on){$('form').hidden=!on;$('open').hidden=on;if(on){$('fd').max=today();if(!$('fd').value)$('fd').value=today();preview();search();$('fc').focus()}else{turn++;clearTimeout(timer);pick=null;$('fc').value=$('fq').value=$('fp').value='';$('fr').textContent='';msg('')}}
+// Is there a live price? For a new ETF, also move to the exchange with the freshest euro price.
+function hasPrice(p){
+  if(!isEtf(p.k))return P[p.k]?Promise.resolve(true):more([p.k]).then(function(){return P[p.k]>0});
+  if(E[p.k])return Promise.resolve(true);
+  return (p.isin?scan({filter:[{left:'isin',operation:'equal',right:p.isin}],columns:COLS,range:[0,60]}):Promise.resolve([])).then(function(l){
+    l=l.filter(function(x){return x.d[2]>0&&x.d[3]==='EUR'&&KEY.test('t:'+x.s)}).sort(function(a,b){return rank(a.s)-rank(b.s)});
+    var same=M.etf.filter(function(m){return l.some(function(x){return m.k==='t:'+x.s})})[0];
+    if(same)p.k=same.k;else if(l[0])p.k='t:'+l[0].s;
+    return etfs([p.k]);
+  }).then(function(){return E[p.k]>0});
 }
 function rateOn(day){return js('https://api.frankfurter.dev/v1/'+day+'?base=EUR&symbols=USD').then(function(d){var x=+d.rates.USD;if(!(x>0))throw 0;return x})}
 function submit(e){
   e.preventDefault();
-  var c=coin(),d=$('fd').value,a=dec($('fq').value),b=dec($('fp').value),u=c==='ETF'?'EUR':$('fu').value;
-  if(!COIN.test(c))return msg('Write the short name of the coin, for example BTC, or ETF.',1);
+  var d=$('fd').value,a=dec($('fq').value),b=dec($('fp').value),u=$('fu').value,p=pick&&{k:pick.k,name:pick.name,isin:pick.isin};
+  if(!p)return msg('Search for the coin or ETF, then press it in the list.',1);
   if(!/^\d{4}-\d\d-\d\d$/.test(d)||d>today()||d<'2009-01-03')return msg('Choose the day you bought it. It cannot be in the future.',1);
   if(!(a>0))return msg('Write the quantity you bought, for example 0.01.',1);
   if(!(b>=0))return msg('Write the price you paid for 1, for example 49000.',1);
-  $('fs').disabled=true;msg('Checking the price of '+c+'…');
-  Promise.all([hasPrice(c).catch(function(){return null}),rateOn(d).catch(function(){return 0})]).then(function(r){
+  $('fs').disabled=true;msg('Checking the price of '+p.name+'…');
+  Promise.all([hasPrice(p).catch(function(){return null}),rateOn(d).catch(function(){return 0})]).then(function(r){
     if(r[0]===null)return msg('Could not check the price right now. Try again in a moment.',1);
-    if(!r[0])return msg('No live price found for '+c+', so it was not added. Check the short name.',1);
+    if(!r[0])return msg('No live price right now for '+p.name+', so it was not added. Try again in a minute.',1);
     if(!r[1])return msg('Could not get the euro rate for that day. Try again in a moment.',1);
-    L.add.push([Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36),c,d,a,b,u,r[1]]);
+    var n=[Date.now().toString(36)+Math.floor(Math.random()*1296).toString(36),p.k,d,a,b,u,r[1]];
+    if(p.k.indexOf(':')>0)n.push(p.name);
+    L.add.push(n);
     if(!saveLocal())alertSave();
     show(false);changed();poll();
   }).then(function(){$('fs').disabled=false});
 }
 function alertSave(){setTimeout(function(){$('sm').textContent='This app does not allow saving here. Copy the new link now, or this buy is lost when you close the page.'},0)}
 $('open').onclick=function(){show(true)};$('fx').onclick=function(){show(false)};$('form').onsubmit=submit;
-['fc','fq','fp','fu'].forEach(function(x){$(x).oninput=preview});
+['fq','fp','fu'].forEach(function(x){$(x).oninput=preview});$('fc').oninput=function(){pick=null;clearTimeout(timer);search()};
 $('bl').onclick=function(e){
   var i=e.target.getAttribute('data-id');if(!i)return;
   if(e.target.textContent==='Remove'){e.target.textContent='Sure?';setTimeout(function(){e.target.textContent='Remove'},4000);return}
